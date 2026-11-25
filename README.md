@@ -23,7 +23,8 @@
 | 本地保存和打开 | 已实现 `.vproj.json` 文件存取、版本校验及 IndexedDB 草稿恢复 | `src/io/projectFile.ts`、`src/io/autosave.ts` |
 | 撤销／重做 | 已实现 100 条历史 | `src/core/history.ts` |
 | PNG／SVG | 已实现 PNG 1–3 倍和保留文本节点的 SVG，支持透明背景 | `src/io/exportPng.ts`、`src/io/exportSvg.ts` |
-| 图层系统、吸附对齐 | 首版保留文件中的图层顺序、显隐、锁定和不透明度。图层管理面板和吸附参考线待实现 | `src/core/types.ts` |
+| 图层管理 | 新建、重命名、排序、显隐、锁定和不透明度，支持跨层移图及撤销删除 | `src/components/LayerPanel.tsx`、`src/core/layers.ts` |
+| 吸附与排版 | 对象边缘和中心、画布边缘和中线、网格吸附。多选支持六向对齐和横纵等距 | `src/components/useCanvasSnapping.ts`、`src/core/alignment.ts` |
 
 ## 技术栈
 
@@ -89,6 +90,7 @@ npm.cmd run dev
 | 追加或移除选中对象／全选／取消 | `Shift` 单击、`Ctrl+A`、`Esc` |
 | 复制／粘贴／原地副本／删除 | `Ctrl+C`、`Ctrl+V`、`Ctrl+D`、`Delete` |
 | 移动 1 或 10 个画布单位 | 方向键、`Shift` + 方向键 |
+| 临时关闭吸附 | 按住 `Alt` |
 | 绘制正方形和正圆，直线和箭头按 15° 步进 | 绘图时按住 `Shift` |
 | 等比缩放／按 15° 旋转 | 拖拽变换手柄时按住 `Shift` |
 | 编辑多行文字／完成／取消 | `Enter`、`Ctrl+Enter`、`Esc` |

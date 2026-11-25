@@ -20,6 +20,8 @@
 | `src/components/CanvasStage.tsx` | 连接鼠标、工具、文档和 Konva。控制坐标、画板视图、拖动、框选和变换。 |
 | `src/components/ObjectNode.tsx` | 把文档中的一个图元转换成矩形、椭圆、线或文字等可渲染节点。 |
 | `src/components/drawingMetrics.ts` | 使用浏览器字体度量文字宽高，确定各类对象的变换中心。导出对话框也使用相同的文字度量。 |
+| `src/components/LayerPanel.tsx`、`ArrangePanel.tsx` | 管理图层，以及对齐或等距排布选中的对象。一次操作提交一条历史。 |
+| `src/components/useCanvasSnapping.ts`、`AlignmentGuides.tsx` | 在绘制、移动和符合条件的缩放期间计算吸附，并把有效参考线画在覆盖层。 |
 | `src/components/Grid.tsx` | 绘制网格。低倍缩放时降低网格密度，画布单位保持稳定。 |
 | `src/components/konva.ts` | 注册项目使用的 Konva 图元，统一渲染适配入口。 |
 | `src/components/Inspector.tsx` | 展示对象列表、外观和文字属性，把输入转换为更新命令。 |
@@ -31,6 +33,7 @@
 | `src/core/types.ts` | 定义图元、文档、图层和样式数据。所有环节使用同一组类型。 |
 | `src/core/doc.ts` | 建空文档、加删改图元、选择验证、复制和调整叠放顺序。 |
 | `src/core/geometry.ts` | 计算包围盒、画布坐标转换、比例与旋转中心。 |
+| `src/core/layers.ts`、`alignment.ts` | 更新图层及对象归属，并计算吸附、对齐和等距排布。 |
 | `src/core/history.ts` | 记录编辑前后状态，执行撤销重做并限制为 100 步。 |
 | `src/io/projectFile.ts` | 读写 `.vproj.json`，验证图层和对象关系，发起文件下载。 |
 | `src/io/autosave.ts` | 把最近一次草稿保存到当前浏览器的 IndexedDB。 |
@@ -60,6 +63,15 @@
 2. Windows Microsoft Edge 浏览器实测五种图元、移动缩放旋转、复制粘贴、撤销重做、文字格式、刷新恢复和本地文件往返。版本错误会提示且保留当前文档。
 3. 下载的 SVG 保留文字与多行节点，PNG 2 倍输出验证为 2560 × 1440。实际录屏保存在 `docs/media/vectorpad-demo.mp4`。
 4. 200 个矩形样例可平移缩放。真实评审机器上的冷启动与稳定帧率将在部署后核对。
+
+## 图层与排版
+
+- 在右侧点击图层名可指定新图元的归属。把选中对象移往另一图层时，先点击目标图层，再点「移入当前图层」。显隐、锁定、排序、跨层移动及删除使用同一条文档命令链。删除含图元的图层前会确认，撤销可恢复图层和其中的对象。
+- 左侧「吸附」控制对象边缘、中心、画布边缘、中线及可见网格的吸附。参考线只显示在画板覆盖层。按住 `Alt` 可临时解除吸附。支持图元绘制、单选和多选移动，以及单个未旋转对象的普通缩放。按住 `Shift` 的比例／角度约束和自由画笔保留原行为。
+- 多选两个对象时显示六种对齐操作，至少三个对象时可横向或纵向等距排列。对齐时使用对象几何外框。
+- 新增图层继续使用 `.vproj.json` 版本 1。图层和图元的关联、每层顺序、可见性和不透明度都随文档保存。
+
+draw.io 还提供绑定到图形的连接线及持久的编组。VectorPad 当前箭头保留自由放置，批量操作通过多选完成。流程图的下一项差距是移动节点时自动跟随的连接线，其次是保存后还能整体移动的对象组。[draw.io 连接线手册](https://www.drawio.com/docs/manual/connectors/) · [draw.io 编组手册](https://www.drawio.com/docs/manual/editor/group-shapes-connectors/)
 
 ## 首次上传与发布
 
