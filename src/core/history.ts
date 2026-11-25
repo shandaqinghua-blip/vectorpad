@@ -1,6 +1,6 @@
 import type { Doc } from './types';
 
-export type Command = { label: string; before: Doc; after: Doc };
+export type Command = { label: string; before: Doc; after: Doc; activeLayer?: { before: string; after: string } };
 export type History = { undo: Command[]; redo: Command[] };
 export const EMPTY_HISTORY: History = { undo: [], redo: [] };
 
