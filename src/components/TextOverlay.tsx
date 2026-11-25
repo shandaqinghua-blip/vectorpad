@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
 import { addObjects, updateObjects } from '../core/doc';
+import { editableLayer } from '../core/layers';
 import type { Camera } from '../core/geometry';
 import type { TextObject, Vec2 } from '../core/types';
 import { useEditor } from '../store/editorStore';
 import { makeText } from '../tools/drawTool';
 
-type Props = { edit: { at: Vec2; object?: TextObject }; camera: Camera; view: { width: number; height: number }; onClose: () => void };
+type Props = { edit: { at: Vec2; layerId: string; object?: TextObject }; camera: Camera; view: { width: number; height: number }; onClose: () => void };
 
 export function TextOverlay({ edit, camera, view, onClose }: Props) {
   const [value, setValue] = useState(edit.object?.text ?? '');
@@ -21,10 +22,10 @@ export function TextOverlay({ edit, camera, view, onClose }: Props) {
       if (edit.object) {
         const id = edit.object.id;
         state.change('编辑文字', (doc) => updateObjects(doc, [id], (object) => ({ ...object, text: value })), [id]);
-      } else {
-        const object = makeText(edit.at, state.activeLayerId, value);
+      } else if (editableLayer(state.doc, edit.layerId)) {
+        const object = makeText(edit.at, edit.layerId, value);
         state.change('添加文字', (doc) => addObjects(doc, [object]), [object.id]);
-      }
+      } else state.setStatus('文字未添加，请选择可编辑图层');
       state.setTool('select');
     }
     onClose();

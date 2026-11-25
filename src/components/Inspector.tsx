@@ -1,8 +1,10 @@
-import { updateObjects, reorderObjects } from '../core/doc';
+import { canSelect, updateObjects, reorderObjects } from '../core/doc';
 import { FONT_FAMILIES } from '../core/types';
 import type { ObjectStyle, TextFormat } from '../core/types';
 import { useEditor } from '../store/editorStore';
 import { Icon } from './Icon';
+import { LayerPanel } from './LayerPanel';
+import { ArrangePanel } from './ArrangePanel';
 
 const colors = ['#172545', '#111827', '#64748B', '#FFFFFF', '#2563EB', '#DBEAFE', '#0E7490', '#10B981', '#F59E0B', '#EF4444', '#C026D3', '#7C3AED'];
 const dashChoices = [{ name: '实线', value: null }, { name: '点线', value: [1, 4] }, { name: '短划线', value: [8, 5] }];
@@ -83,13 +85,15 @@ export function Inspector() {
         const value = event.target.valueAsNumber; if (value >= 1 && value <= 2) applyText({ lineHeight: value });
       }} /></label>
     </section>}
+    <ArrangePanel />
+    <LayerPanel />
     <section className="panel-section object-panel">
       <div className="section-heading"><h3>对象</h3><span>{Object.keys(doc.objects).length}</span></div>
       {Object.keys(doc.objects).length === 0 && <p className="muted">画布还没有对象</p>}
       <div className="object-list">
         {[...doc.layers].reverse().flatMap((layer) => [...doc.zOrder[layer.id]].reverse()).map((id) => {
           const object = doc.objects[id];
-          return <button key={id} aria-pressed={ids.includes(id)} className="object-row" onClick={(event) => {
+          return <button key={id} aria-pressed={ids.includes(id)} disabled={!canSelect(doc, id)} className="object-row" onClick={(event) => {
             const editor = useEditor.getState();
             editor.setTool('select');
             editor.setSelection(event.shiftKey ? ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id] : [id]);

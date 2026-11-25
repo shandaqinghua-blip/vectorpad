@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import type Konva from 'konva';
-import type { DrawObject } from '../core/types';
+import type { DrawObject, Vec2 } from '../core/types';
 import { nodePlacement } from './drawingMetrics';
 import { Arrow, Ellipse, Group, Line, Rect, Text } from './konva';
 
@@ -11,10 +11,11 @@ type Props = {
   register?: (id: string, node: Konva.Group | null) => void;
   onDragStart?: (id: string) => void;
   onDragEnd?: (id: string) => void;
+  dragPosition?: (id: string, position: Vec2, event: MouseEvent | TouchEvent) => Vec2;
 };
 
 // 相机平移和鼠标坐标变化时复用未修改图元，避免每一帧重建全部节点。
-export const ObjectNode = memo(function ObjectNode({ object, draggable, preview, register, onDragStart, onDragEnd }: Props) {
+export const ObjectNode = memo(function ObjectNode({ object, draggable, preview, register, onDragStart, onDragEnd, dragPosition }: Props) {
   const { id, style } = object;
   const paint = {
     fill: style.fill ?? undefined, stroke: style.stroke ?? undefined, strokeWidth: style.strokeWidth,
@@ -32,7 +33,8 @@ export const ObjectNode = memo(function ObjectNode({ object, draggable, preview,
 
   return <Group
     {...nodePlacement(object)} name="drawing-object" objectId={id} opacity={style.opacity * (preview ? 0.65 : 1)}
-    listening={!preview} draggable={draggable}
+    listening={!preview && !object.locked} draggable={draggable}
+    dragBoundFunc={dragPosition ? (position, event) => dragPosition(id, position, event) : undefined}
     ref={(node) => { register?.(id, node); }}
     onDragStart={() => onDragStart?.(id)} onDragEnd={() => onDragEnd?.(id)}
   >{shape}</Group>;

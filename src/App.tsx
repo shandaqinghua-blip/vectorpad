@@ -35,6 +35,7 @@ export function App() {
   const pendingWrites = useRef(Promise.resolve());
   const [dialog, setDialog] = useState<Dialog>(null);
   const [grid, setGrid] = useState(true);
+  const [snapping, setSnapping] = useState(true);
   const [draft, setDraft] = useState<Doc | null>(null);
   const [draftReady, setDraftReady] = useState(false);
   const [saveStatus, setSaveStatus] = useState('正在检查草稿…');
@@ -44,7 +45,7 @@ export function App() {
     let active = true;
     void loadDraft().then((saved) => {
       if (!active) return;
-      if (saved && Object.keys(saved.objects).length) {
+      if (saved && (Object.keys(saved.objects).length > 0 || saved.layers.length > 1 || saved.updatedAt !== saved.createdAt)) {
         setDraft(saved);
         setSaveStatus('发现本地草稿');
       } else setDraftReady(true);
@@ -140,6 +141,7 @@ export function App() {
         {TOOLS.map(([id, label, key]) => <button type="button" className="tool" key={id} aria-label={label} title={`${label}（${key}）`} aria-pressed={tool === id} onClick={() => editor.setTool(id)}><Icon name={id} /><span>{label}</span></button>)}
         <span className="tool-divider" />
         <button className="tool" aria-label="网格" aria-pressed={grid} title="显示网格" onClick={() => setGrid(!grid)}><Icon name="grid" /><span>网格</span></button>
+        <button className="tool" aria-label="吸附" aria-pressed={snapping} title="对象、画布和网格吸附（Alt 临时关闭）" onClick={() => setSnapping(!snapping)}><Icon name="snap" /><span>吸附</span></button>
       </nav>
       <div className="center">
         <div className="canvas-header">
@@ -152,7 +154,7 @@ export function App() {
         </div>
         {draft && <div className="notice" role="status"><span>恢复「{draft.name}」的草稿？ <small>{new Date(draft.updatedAt).toLocaleString('zh-CN')}</small></span><button onClick={() => decideDraft(true)}>恢复</button><button onClick={() => decideDraft(false)}>放弃</button></div>}
         {error && <div className="notice error" role="alert"><span>{error}</span><button onClick={() => setError('')}>关闭</button></div>}
-        <CanvasStage showGrid={grid} />
+        <CanvasStage showGrid={grid} snapping={snapping} />
       </div>
       <Inspector />
     </div>

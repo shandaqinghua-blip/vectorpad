@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type Konva from 'konva';
 import { addObjects, canSelect, updateObjects } from '../core/doc';
+import { editableLayer } from '../core/layers';
 import { boxBetween, fitCamera, intersects, screenToWorld, zoomAt } from '../core/geometry';
 import type { Box, Camera } from '../core/geometry';
 import type { TextObject, Transform, Vec2 } from '../core/types';
@@ -11,14 +12,16 @@ import { Grid } from './Grid';
 import { Group, Layer, Rect, Stage, Transformer } from './konva';
 import { ObjectNode } from './ObjectNode';
 import { TextOverlay } from './TextOverlay';
+import { AlignmentGuides } from './AlignmentGuides';
+import { useCanvasSnapping } from './useCanvasSnapping';
 
-type Gesture = { kind: 'draw'; draft: Draft } | { kind: 'pan'; at: Vec2; camera: Camera }
+type Gesture = { kind: 'draw'; draft: Draft; layerId: string } | { kind: 'pan'; at: Vec2; camera: Camera }
   | { kind: 'box'; at: Vec2; additive: boolean };
 type Pointer = Konva.KonvaEventObject<PointerEvent>;
-type TextEdit = { at: Vec2; object?: TextObject };
+type TextEdit = { at: Vec2; layerId: string; object?: TextObject };
 const rotationSteps = Array.from({ length: 24 }, (_, index) => index * 15);
 
-export function CanvasStage({ showGrid }: { showGrid: boolean }) {
+export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snapping: boolean }) {
   const doc = useEditor((state) => state.doc);
   const tool = useEditor((state) => state.tool);
   const selection = useEditor((state) => state.selection);
@@ -38,6 +41,7 @@ export function CanvasStage({ showGrid }: { showGrid: boolean }) {
   const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
   const [coordinates, setCoordinates] = useState<Vec2 | null>(null);
   const [panning, setPanning] = useState(false);
+  const snap = useCanvasSnapping(camera, showGrid, snapping);
   const { width, height, background } = doc.canvas;
   const viewCenter = { x: size.width / 2, y: size.height / 2 };
 
@@ -94,6 +98,7 @@ export function CanvasStage({ showGrid }: { showGrid: boolean }) {
   }, []);
 
   function cancelGesture() {
+    if (gesture.current?.kind === 'draw') snap.endPoint();
     gesture.current = null;
     setDraft(null); setBox(null); setPanning(false);
   }
@@ -125,17 +130,20 @@ export function CanvasStage({ showGrid }: { showGrid: boolean }) {
       if (!event.evt.shiftKey) useEditor.getState().setSelection([]);
       gesture.current = { kind: 'box', at: point, additive: event.evt.shiftKey };
     } else if (point.x >= 0 && point.y >= 0 && point.x <= width && point.y <= height) {
-      const layer = doc.layers.find((item) => item.id === activeLayerId);
-      if (!layer?.visible || layer.locked) { useEditor.getState().setStatus('当前没有可编辑的图层'); return; }
       if (tool === 'text') {
         // 阻止画板的默认聚焦抢走刚打开的输入框焦点。
         event.evt.preventDefault();
         const id = objectAt(event);
         const object = id && canSelect(doc, id) ? doc.objects[id] : undefined;
-        setTextEdit(object?.type === 'text' ? { at: object.transform, object } : { at: point });
+        if (object?.type === 'text') setTextEdit({ at: object.transform, layerId: object.layerId, object });
+        else if (editableLayer(doc, activeLayerId)) setTextEdit({ at: point, layerId: activeLayerId });
+        else useEditor.getState().setStatus('请先选择可编辑图层');
         return;
       }
-      gesture.current = { kind: 'draw', draft: startDraft(tool, point) };
+      if (!editableLayer(doc, activeLayerId)) { useEditor.getState().setStatus('请先选择可编辑图层'); return; }
+      snap.beginPoint();
+      const start = tool === 'freehand' ? point : snap.point(point, event.evt);
+      gesture.current = { kind: 'draw', draft: startDraft(tool, start), layerId: activeLayerId };
     }
     if (gesture.current && event.evt.target instanceof Element) {
       event.evt.target.setPointerCapture?.(event.evt.pointerId);
@@ -151,7 +159,8 @@ export function CanvasStage({ showGrid }: { showGrid: boolean }) {
     if (current?.kind === 'pan') {
       setCamera({ ...current.camera, x: current.camera.x + at.x - current.at.x, y: current.camera.y + at.y - current.at.y });
     } else if (current?.kind === 'draw') {
-      current.draft = extendDraft(current.draft, point, event.evt.shiftKey);
+      const end = current.draft.tool === 'freehand' ? point : snap.point(point, event.evt);
+      current.draft = extendDraft(current.draft, end, event.evt.shiftKey);
       setDraft(current.draft);
     } else if (current?.kind === 'box') {
       setBox(boxBetween(current.at, point));
@@ -164,8 +173,9 @@ export function CanvasStage({ showGrid }: { showGrid: boolean }) {
     if (current && at) {
       const point = screenToWorld(at, camera);
       const state = useEditor.getState();
-      if (current.kind === 'draw') {
-        const object = makeShape(extendDraft(current.draft, point, event.evt.shiftKey), activeLayerId, style);
+      if (current.kind === 'draw' && editableLayer(state.doc, current.layerId)) {
+        const end = current.draft.tool === 'freehand' ? point : snap.point(point, event.evt);
+        const object = makeShape(extendDraft(current.draft, end, event.evt.shiftKey), current.layerId, style);
         if (object) state.change(`绘制${object.name}`, (previous) => addObjects(previous, [object]), []);
       } else if (current.kind === 'box' && Math.hypot(point.x - current.at.x, point.y - current.at.y) * camera.zoom > 4) {
         const area = boxBetween(current.at, point);
@@ -185,22 +195,29 @@ export function CanvasStage({ showGrid }: { showGrid: boolean }) {
         rotation: node.rotation(), scaleX: node.scaleX(), scaleY: node.scaleY(),
       });
     }
-    useEditor.getState().change(label, (previous) => updateObjects(previous, [...saved.keys()], (object) => ({ ...object, transform: saved.get(object.id)! })));
+    useEditor.getState().change(label, (previous) => updateObjects(previous, [...saved.keys()], (object) => {
+      const transform = saved.get(object.id)!;
+      return (Object.keys(transform) as (keyof Transform)[]).some((key) => Math.abs(transform[key] - object.transform[key]) > 1e-8)
+        ? { ...object, transform } : object;
+    }));
   }, []);
 
   const dragStart = useCallback((id: string) => {
     if (space.current || gesture.current?.kind === 'pan') { nodes.current.get(id)?.stopDrag(); return; }
-    dragging.current ??= id;
+    if (dragging.current !== null) return;
+    dragging.current = id;
     const state = useEditor.getState();
     if (!state.selection.includes(id)) state.setSelection([id]);
-  }, []);
+    snap.beginDrag(id, useEditor.getState().selection, nodes.current);
+  }, [snap.beginDrag]);
 
   const dragEnd = useCallback((id: string) => {
     if (dragging.current !== id) return;
     const ids = useEditor.getState().selection;
     dragging.current = null;
+    snap.endDrag();
     commitTransform(ids, '移动对象');
-  }, [commitTransform]);
+  }, [commitTransform, snap.endDrag]);
 
   const pendingShape = draft && makeShape(draft, activeLayerId, style, 'preview');
   const worldProps = { x: camera.x, y: camera.y, scaleX: camera.zoom, scaleY: camera.zoom };
@@ -213,7 +230,7 @@ export function CanvasStage({ showGrid }: { showGrid: boolean }) {
           const id = objectAt(event);
           if (!id || !canSelect(doc, id)) return;
           const object = doc.objects[id];
-          if (object.type === 'text') setTextEdit({ at: object.transform, object });
+          if (object.type === 'text' && (tool === 'select' || tool === 'text')) setTextEdit({ at: object.transform, layerId: object.layerId, object });
         }} onWheel={(event) => {
           const at = event.target.getStage()?.getPointerPosition();
           if (!at || textEdit) return;
@@ -229,12 +246,14 @@ export function CanvasStage({ showGrid }: { showGrid: boolean }) {
         <Layer>
           <Group {...worldProps}>
             <Group ref={world} clip={{ x: 0, y: 0, width, height }}>
-              {doc.layers.filter((layer) => layer.visible).map((layer) => <Group key={layer.id} opacity={layer.opacity}>
+              {doc.layers.filter((layer) => layer.visible).map((layer) => <Group key={layer.id} opacity={layer.opacity} listening={!layer.locked}>
                 {doc.zOrder[layer.id].map((id) => doc.objects[id]).filter((object) => object.visible).map((object) =>
-                  <ObjectNode key={object.id} object={object} register={register} draggable={tool === 'select' && canSelect(doc, object.id)} onDragStart={dragStart} onDragEnd={dragEnd} />)}
+                  <ObjectNode key={object.id} object={object} register={register} draggable={tool === 'select' && canSelect(doc, object.id)} onDragStart={dragStart} onDragEnd={dragEnd} dragPosition={snap.dragPosition} />)}
               </Group>)}
             </Group>
-            <Transformer ref={transformer} onTransformEnd={() => commitTransform(selection, '变换对象')}
+            <Transformer ref={transformer} onTransformStart={() => snap.beginPoint(selection)}
+              onTransformEnd={() => { snap.endPoint(); commitTransform(selection, '变换对象'); }}
+              anchorDragBoundFunc={(_, position, event) => snap.resize(transformer.current, position, event)}
               keepRatio={selection.length > 1} enabledAnchors={selection.length > 1 ? corners : [...corners, 'top-center', 'middle-left', 'middle-right', 'bottom-center']}
               flipEnabled={false} anchorSize={8} rotateAnchorOffset={24} rotationSnapTolerance={7.51}
               anchorStyleFunc={(anchor) => anchor.cornerRadius(anchor.hasName('rotater') ? 4 : 0)}
@@ -247,6 +266,7 @@ export function CanvasStage({ showGrid }: { showGrid: boolean }) {
           <Group {...worldProps} clip={{ x: 0, y: 0, width, height }}>
             {pendingShape && <ObjectNode object={pendingShape} preview />}
             {box && <Rect {...box} fill="#2563EB22" stroke="#2563EB" strokeWidth={1 / camera.zoom} />}
+            <AlignmentGuides guides={snap.guides} width={width} height={height} zoom={camera.zoom} />
           </Group>
         </Layer>
       </Stage>

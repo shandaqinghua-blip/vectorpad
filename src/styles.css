@@ -90,6 +90,18 @@ input:not([type="checkbox"]):not([type="file"]), select, textarea {
 .object-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .object-actions { display: flex; gap: 6px; margin-top: 8px; }
 .object-actions button { min-height: 27px; border-color: var(--line); font-size: 12px; }
+.layer-heading, .layer-actions { display: flex; align-items: center; gap: 3px; }
+.layer-heading { justify-content: space-between; margin-bottom: 6px; }
+.layer-heading h3 { display: flex; align-items: center; gap: 6px; margin: 0; }
+.layer-list { display: grid; gap: 3px; max-height: 156px; overflow: auto; }
+.layer-row { display: flex; align-items: center; gap: 2px; }
+.layer-name { flex: 1; min-width: 0; justify-content: space-between; padding-inline: 7px; font-size: 13px; }
+.layer-name span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layer-name small { color: var(--muted); font-size: 12px; }
+.icon-button { min-width: 27px; min-height: 29px; padding: 0 3px; }
+.layer-actions button:first-child { padding-inline: 6px; font-size: 12px; border-color: var(--line); margin-right: auto; }
+.arrange-controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.arrange-controls button { padding-inline: 4px; border-color: var(--line); font-size: 12px; }
 
 .statusbar { flex: 0 0 28px; display: flex; align-items: center; gap: 16px; padding: 0 12px; background: #F8FAFC; border-top: 1px solid var(--line); color: #556681; font-size: 12px; white-space: nowrap; }
 .statusbar > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }

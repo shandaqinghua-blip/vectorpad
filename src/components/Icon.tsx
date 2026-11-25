@@ -6,6 +6,10 @@ const icons = {
   undo: 'M9 7l-5 5 5 5M4 12h10c4 0 5 3 5 6', redo: 'M15 7l5 5-5 5m5-5H10c-4 0-5 3-5 6',
   copy: 'M9 9h11v11H9zM15 6V4H4v11h2', paste: 'M8 5H5v16h14V5h-3m-8-2h8v5H8z', trash: 'M5 7h14m-12 0 1 13h8l1-13m-7 0V4h4v3',
   grid: 'M4 4h16v16H4zM9 4v16m6-16v16M4 9h16M4 15h16', export: 'M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4',
+  eye: 'M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6zm13 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0z',
+  eyeOff: 'M3 3l18 18M10 6a10 10 0 0 1 2 0c6 0 10 6 10 6a17 17 0 0 1-4 4M6 8c-2 2-4 4-4 4s4 6 10 6c1 0 2-.2 3-.5',
+  lock: 'M5 10h14v10H5zm3 0V7a4 4 0 0 1 8 0v3m-4 5v1', unlock: 'M5 10h14v10H5zm3 0V7a4 4 0 0 1 7-3m-3 10v2',
+  up: 'M12 20V4m-5 5 5-5 5 5', down: 'M12 4v16m-5-5 5 5 5-5', snap: 'M5 5v9a7 7 0 0 0 14 0V5h-4v9a3 3 0 0 1-6 0V5zm0 4h4m6 0h4',
   layers: 'M12 3l9 5-9 5-9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5', brand: 'M5 5h6v6H5zM13 13h6v6h-6zM11 8h6v5M7 11v6h6',
 } as const;
 
