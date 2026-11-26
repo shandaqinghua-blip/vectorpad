@@ -112,7 +112,7 @@ export function cloneObjects(objects: DrawObject[], layerId: string, offset: Vec
     if (isConnector(clone)) {
       const { start, end } = clone.binding;
       const startId = ids.get(start.objectId), endId = ids.get(end.objectId);
-      if (startId && endId) clone.binding = { start: { ...start, objectId: startId }, end: { ...end, objectId: endId } };
+      if (startId && endId) clone.binding = { ...clone.binding, start: { ...start, objectId: startId }, end: { ...end, objectId: endId } };
       else {
         const { binding: _binding, ...arrow } = clone;
         return { ...arrow, name: '箭头 副本' };

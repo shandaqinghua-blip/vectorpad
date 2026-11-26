@@ -1,5 +1,5 @@
 import { centerTransform, pointBounds, simplifyPoints } from '../core/geometry';
-import { isConnector, resolveConnector } from '../core/connectors';
+import { arrowHeadSize, isConnector, resolveConnector } from '../core/connectors';
 import type { Doc, DrawObject, TextObject } from '../core/types';
 
 type TextMetrics = (text: TextObject) => { width: number; height: number };
@@ -52,7 +52,7 @@ function exportObject(object: DrawObject, measure: TextMetrics) {
       if (object.type === 'arrow' && style.stroke) {
         const x = points.at(-2)!, y = points.at(-1)!;
         const angle = Math.atan2(y - points.at(-3)!, x - points.at(-4)!);
-        const size = object.headSize;
+        const size = arrowHeadSize(object);
         const tailX = x - Math.cos(angle) * size, tailY = y - Math.sin(angle) * size;
         const offsetX = Math.sin(angle) * size / 2, offsetY = Math.cos(angle) * size / 2;
         shape += `<path d="M${n(x)} ${n(y)} L${n(tailX + offsetX)} ${n(tailY - offsetY)} L${n(tailX - offsetX)} ${n(tailY + offsetY)} Z" fill="${xml(style.stroke)}"/>`;

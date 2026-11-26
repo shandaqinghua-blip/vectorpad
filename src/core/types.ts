@@ -30,7 +30,8 @@ export type TextFormat = {
 export type TextObject = BaseObject & TextFormat & { type: 'text'; text: string };
 export type AnchorSide = 'top' | 'right' | 'bottom' | 'left';
 export type ConnectorEnd = { objectId: string; side: AnchorSide };
-export type ConnectorBinding = { start: ConnectorEnd; end: ConnectorEnd };
+export type ConnectorRoute = 'straight' | 'orthogonal';
+export type ConnectorBinding = { start: ConnectorEnd; end: ConnectorEnd; route?: ConnectorRoute };
 export type ArrowObject = BaseObject & { type: 'arrow'; points: number[]; headSize: number; binding?: ConnectorBinding };
 export type DrawObject =
   | (BaseObject & { type: 'rect'; w: number; h: number; cornerRadius: number })

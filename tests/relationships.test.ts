@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorPoint, canConnect, detachConnector, isConnector, makeConnector, nearestAnchor, resolveConnector } from '../src/core/connectors';
+import { anchorPoint, arrowHeadSize, canConnect, connectorPath, detachConnector, isConnector, makeConnector, nearestAnchor, resolveConnector } from '../src/core/connectors';
 import { addObjects, cloneObjects, createDoc, deleteObjects, groupObjects, ungroupObjects, updateObjects } from '../src/core/doc';
 import { expandGroups, toggleGroupSelection } from '../src/core/groups';
 import { addLayer, makeLayer, moveToLayer, removeLayer } from '../src/core/layers';
@@ -67,6 +67,35 @@ describe('连接线', () => {
     const arrow = detachConnector(line, shifted.objects);
     expect(arrow.points).toEqual([0, 0, 130, 20]);
     expect(isConnector(arrow)).toBe(false);
+  });
+
+  it('直角折线的每一段保持横向或纵向，并保留端点朝向', () => {
+    const { doc, right, line } = diagram();
+    const binding = { ...line.binding, route: 'orthogonal', end: { objectId: right.id, side: 'right' } } as const;
+    const path = connectorPath(doc.objects, binding);
+    expect(path[0]).toEqual({ x: 180, y: 120 });
+    expect(path.at(-1)).toEqual({ x: 400, y: 140 });
+    expect(path[1].x).toBeGreaterThan(path[0].x);
+    expect(path.at(-2)?.x).toBeGreaterThan(path.at(-1)!.x);
+    for (const [index, point] of path.slice(1).entries()) expect(path[index].x === point.x || path[index].y === point.y).toBe(true);
+  });
+
+  it('相对的两个图形间距较小时连线可以直接穿过空隙', () => {
+    const { doc, right, line } = diagram();
+    const close = { ...right, transform: { ...right.transform, x: 240, y: 120 } };
+    const path = connectorPath({ ...doc.objects, [right.id]: close }, { ...line.binding, route: 'orthogonal' });
+    expect(path).toEqual([{ x: 180, y: 120 }, { x: 190, y: 120 }]);
+    expect(arrowHeadSize({ points: [0, 0, 40, 0, 40, 10], headSize: 12 })).toBe(10);
+  });
+
+  it('文件和复制操作会保留走线方式，拒绝未知走线方式', () => {
+    const { doc, left, right, line } = diagram();
+    const route = { ...line, binding: { ...line.binding, route: 'orthogonal' } } as const;
+    const saved = parseProject(serializeProject({ ...doc, objects: { ...doc.objects, [line.id]: route } }));
+    expect(saved.objects[line.id]).toMatchObject({ binding: { route: 'orthogonal' } });
+    expect(cloneObjects([left, right, route], line.layerId, { x: 10, y: 10 }).at(-1)).toMatchObject({ binding: { route: 'orthogonal' } });
+    const invalid = { ...route, binding: { ...route.binding, route: 'unsupported' } };
+    expect(() => parseProject(JSON.stringify({ ...doc, objects: { ...doc.objects, [line.id]: invalid } }))).toThrow('走线方式无效');
   });
 });
 

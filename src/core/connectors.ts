@@ -1,4 +1,6 @@
 import type { AnchorSide, ArrowObject, ConnectorBinding, ConnectorEnd, Doc, DrawObject, ObjectStyle, Vec2 } from './types';
+import { orthogonalRoute } from './orthogonalRouting';
+import type { Port } from './orthogonalRouting';
 
 export const anchorSides: AnchorSide[] = ['right', 'bottom', 'left', 'top'];
 type Node = Extract<DrawObject, { type: 'rect' | 'ellipse' }>;
@@ -10,6 +12,11 @@ export function canConnect(object: DrawObject | undefined): object is Node {
 
 export function isConnector(object: DrawObject): object is ConnectedArrow {
   return object.type === 'arrow' && object.binding !== undefined;
+}
+
+export function arrowHeadSize({ points, headSize }: Pick<ArrowObject, 'points' | 'headSize'>): number {
+  const last = points.length;
+  return Math.min(headSize, Math.hypot(points[last - 2] - points[last - 4], points[last - 1] - points[last - 3]));
 }
 
 function dimensions(object: Node) {
@@ -53,10 +60,31 @@ export function endpointOf(objects: Doc['objects'], end: ConnectorEnd): Vec2 | u
   return canConnect(object) ? anchorPoint(object, end.side) : undefined;
 }
 
+function connectorPort(node: Node, side: AnchorSide): Port {
+  const { center, cos, sin, halfX, halfY } = dimensions(node);
+  const point = anchorPoint(node, side);
+  const dx = point.x - center.x, dy = point.y - center.y;
+  const outward = Math.abs(dx) >= Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
+  const x = Math.abs(halfX * cos), y = Math.abs(halfY * sin);
+  const crossX = Math.abs(halfX * sin), crossY = Math.abs(halfY * cos);
+  const width = node.type === 'ellipse' ? Math.hypot(x, y) : x + y;
+  const height = node.type === 'ellipse' ? Math.hypot(crossX, crossY) : crossX + crossY;
+  return { point, outward, bounds: { x: center.x - width, y: center.y - height, width: width * 2, height: height * 2 } };
+}
+
+export function connectorPath(objects: Doc['objects'], binding: ConnectorBinding): Vec2[] {
+  const start = objects[binding.start.objectId], end = objects[binding.end.objectId];
+  if (!canConnect(start) || !canConnect(end)) return [];
+  if (binding.route === 'orthogonal') return orthogonalRoute(connectorPort(start, binding.start.side), connectorPort(end, binding.end.side));
+  return [anchorPoint(start, binding.start.side), anchorPoint(end, binding.end.side)];
+}
+
 export function resolveConnector(arrow: ConnectedArrow, objects: Doc['objects']): ConnectedArrow {
-  const start = endpointOf(objects, arrow.binding.start), end = endpointOf(objects, arrow.binding.end);
-  if (!start || !end) return arrow;
-  return { ...arrow, transform: { ...start, rotation: 0, scaleX: 1, scaleY: 1 }, points: [0, 0, end.x - start.x, end.y - start.y] };
+  const path = connectorPath(objects, arrow.binding);
+  if (path.length < 2) return arrow;
+  const start = path[0];
+  return { ...arrow, transform: { ...start, rotation: 0, scaleX: 1, scaleY: 1 },
+    points: path.flatMap((point) => [point.x - start.x, point.y - start.y]) };
 }
 
 export function makeConnector(objects: Doc['objects'], binding: ConnectorBinding, layerId: string, id: string, style: ObjectStyle): ConnectedArrow {

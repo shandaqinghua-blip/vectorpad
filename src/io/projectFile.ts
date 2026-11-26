@@ -95,6 +95,7 @@ function validateRelationships(doc: Doc) {
     const { binding } = object as unknown as { binding?: unknown };
     if (binding === undefined) continue;
     check(object.type === 'arrow' && isRecord(binding), `图元 ${object.id} 的连接关系无效。`);
+    check(binding.route === undefined || binding.route === 'straight' || binding.route === 'orthogonal', `连接线 ${object.id} 的走线方式无效。`);
     const { start, end } = binding;
     check(isRecord(start) && isRecord(end) && start.objectId !== end.objectId, `连接线 ${object.id} 需要两个不同的节点。`);
     for (const anchor of [start, end]) {
