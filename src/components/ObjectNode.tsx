@@ -8,6 +8,7 @@ type Props = {
   object: DrawObject;
   draggable?: boolean;
   preview?: boolean;
+  highlighted?: boolean;
   register?: (id: string, node: Konva.Group | null) => void;
   onDragStart?: (id: string) => void;
   onDragEnd?: (id: string) => void;
@@ -15,7 +16,7 @@ type Props = {
 };
 
 // 相机平移和鼠标坐标变化时复用未修改图元，避免每一帧重建全部节点。
-export const ObjectNode = memo(function ObjectNode({ object, draggable, preview, register, onDragStart, onDragEnd, dragPosition }: Props) {
+export const ObjectNode = memo(function ObjectNode({ object, draggable, preview, highlighted, register, onDragStart, onDragEnd, dragPosition }: Props) {
   const { id, style } = object;
   const paint = {
     fill: style.fill ?? undefined, stroke: style.stroke ?? undefined, strokeWidth: style.strokeWidth,
@@ -25,7 +26,10 @@ export const ObjectNode = memo(function ObjectNode({ object, draggable, preview,
   switch (object.type) {
     case 'rect': shape = <Rect {...paint} width={object.w} height={object.h} cornerRadius={object.cornerRadius} />; break;
     case 'ellipse': shape = <Ellipse {...paint} radiusX={object.rx} radiusY={object.ry} />; break;
-    case 'arrow': shape = <Arrow {...paint} points={object.points} pointerWidth={object.headSize} pointerLength={object.headSize} fill={style.stroke ?? undefined} hitStrokeWidth={Math.max(12, style.strokeWidth)} />; break;
+    case 'arrow': shape = <>
+      {highlighted && <Line points={object.points} stroke="#93C5FD" strokeWidth={Math.max(6, style.strokeWidth + 4)} lineCap="round" listening={false} />}
+      <Arrow {...paint} points={object.points} pointerWidth={object.headSize} pointerLength={object.headSize} fill={style.stroke ?? undefined} hitStrokeWidth={Math.max(12, style.strokeWidth)} />
+    </>; break;
     case 'line': shape = <Line {...paint} points={object.points} hitStrokeWidth={Math.max(12, style.strokeWidth)} />; break;
     case 'freehand': shape = <Line {...paint} points={object.points} tension={object.tension} hitStrokeWidth={Math.max(12, style.strokeWidth)} />; break;
     case 'text': shape = <Text {...paint} text={object.text} fontFamily={object.fontFamily} fontSize={object.fontSize} fontStyle={String(object.fontWeight)} align={object.align} lineHeight={object.lineHeight} />; break;
