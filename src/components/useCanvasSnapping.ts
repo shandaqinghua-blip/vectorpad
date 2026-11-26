@@ -3,6 +3,7 @@ import type Konva from 'konva';
 import { boundsUnion, snapBounds, snapTargets } from '../core/alignment';
 import type { Axis, Guides } from '../core/alignment';
 import { visibleObjects } from '../core/doc';
+import { isConnector } from '../core/connectors';
 import { screenToWorld } from '../core/geometry';
 import type { Box, Camera } from '../core/geometry';
 import type { Vec2 } from '../core/types';
@@ -17,7 +18,7 @@ function targetsFor(excluded: string[]) {
   const { doc } = useEditor.getState();
   const skipped = new Set(excluded);
   const visibleLayers = new Set(doc.layers.filter((layer) => layer.opacity > 0).map((layer) => layer.id));
-  const boxes = visibleObjects(doc).filter((object) => !skipped.has(object.id)
+  const boxes = visibleObjects(doc).filter((object) => !isConnector(object) && !skipped.has(object.id)
     && visibleLayers.has(object.layerId) && object.style.opacity > 0).map(drawingBounds);
   return snapTargets(doc.canvas.width, doc.canvas.height, boxes);
 }

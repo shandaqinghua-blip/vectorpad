@@ -1,6 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type Konva from 'konva';
 import { addObjects, canSelect, updateObjects } from '../core/doc';
+import { isConnector } from '../core/connectors';
+import { toggleGroupSelection } from '../core/groups';
 import { editableLayer } from '../core/layers';
 import { boxBetween, fitCamera, intersects, screenToWorld, zoomAt } from '../core/geometry';
 import type { Box, Camera } from '../core/geometry';
@@ -14,6 +16,10 @@ import { ObjectNode } from './ObjectNode';
 import { TextOverlay } from './TextOverlay';
 import { AlignmentGuides } from './AlignmentGuides';
 import { useCanvasSnapping } from './useCanvasSnapping';
+import { CanvasObjects } from './CanvasObjects';
+import { ConnectorPreview } from './ConnectorPreview';
+import { useConnectorTool } from './useConnectorTool';
+import { readNodeTransform, useLiveConnections } from './useLiveConnections';
 
 type Gesture = { kind: 'draw'; draft: Draft; layerId: string } | { kind: 'pan'; at: Vec2; camera: Camera }
   | { kind: 'box'; at: Vec2; additive: boolean };
@@ -42,6 +48,9 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
   const [coordinates, setCoordinates] = useState<Vec2 | null>(null);
   const [panning, setPanning] = useState(false);
   const snap = useCanvasSnapping(camera, showGrid, snapping);
+  const connect = useConnectorTool(tool === 'connector', doc.id, camera.zoom);
+  const linked = useLiveConnections(doc, nodes);
+  const movable = selection.filter((id) => !isConnector(doc.objects[id]));
   const { width, height, background } = doc.canvas;
   const viewCenter = { x: size.width / 2, y: size.height / 2 };
 
@@ -60,7 +69,7 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
   }, [doc.id, size, width, height]);
 
   useLayoutEffect(() => {
-    const selectedNodes = tool === 'select' ? selection.flatMap((id) => nodes.current.get(id) ?? []) : [];
+    const selectedNodes = tool === 'select' ? movable.flatMap((id) => nodes.current.get(id) ?? []) : [];
     transformer.current?.nodes(selectedNodes);
     transformer.current?.getLayer()?.batchDraw();
   }, [doc, selection, tool]);
@@ -70,7 +79,7 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
       if (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, [contenteditable=true], dialog[open]')) return;
       if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); space.current = true; }
       if (event.key === 'Shift') transformer.current?.rotationSnaps(rotationSteps);
-      if (event.key === 'Escape') cancelGesture();
+      if (event.key === 'Escape') { cancelGesture(); connect.cancel(); }
       if (!(event.ctrlKey || event.metaKey)) return;
       if (event.key === '0' || event.key === '1') {
         event.preventDefault(); setCamera(fitCamera(size, { width, height }, event.key === '1'));
@@ -122,7 +131,7 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
       const id = objectAt(event);
       if (id && canSelect(doc, id)) {
         const selected = event.evt.shiftKey
-          ? selection.includes(id) ? selection.filter((item) => item !== id) : [...selection, id]
+          ? toggleGroupSelection(doc, selection, id)
           : selection.includes(id) ? selection : [id];
         useEditor.getState().setSelection(selected);
         return;
@@ -140,12 +149,15 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
         else useEditor.getState().setStatus('请先选择可编辑图层');
         return;
       }
-      if (!editableLayer(doc, activeLayerId)) { useEditor.getState().setStatus('请先选择可编辑图层'); return; }
-      snap.beginPoint();
-      const start = tool === 'freehand' ? point : snap.point(point, event.evt);
-      gesture.current = { kind: 'draw', draft: startDraft(tool, start), layerId: activeLayerId };
+      if (tool === 'connector') connect.down(point);
+      else {
+        if (!editableLayer(doc, activeLayerId)) { useEditor.getState().setStatus('请先选择可编辑图层'); return; }
+        snap.beginPoint();
+        const start = tool === 'freehand' ? point : snap.point(point, event.evt);
+        gesture.current = { kind: 'draw', draft: startDraft(tool, start), layerId: activeLayerId };
+      }
     }
-    if (gesture.current && event.evt.target instanceof Element) {
+    if ((gesture.current || tool === 'connector') && event.evt.target instanceof Element) {
       event.evt.target.setPointerCapture?.(event.evt.pointerId);
     }
   }
@@ -164,12 +176,13 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
       setDraft(current.draft);
     } else if (current?.kind === 'box') {
       setBox(boxBetween(current.at, point));
-    }
+    } else if (tool === 'connector') connect.move(point);
   }
 
   function onUp(event: Pointer) {
     const current = gesture.current;
     const at = event.target.getStage()?.getPointerPosition();
+    if (!current && at && tool === 'connector') connect.up(screenToWorld(at, camera));
     if (current && at) {
       const point = screenToWorld(at, camera);
       const state = useEditor.getState();
@@ -190,14 +203,11 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
     const saved = new Map<string, Transform>();
     for (const id of ids) {
       const node = nodes.current.get(id);
-      if (node) saved.set(id, {
-        x: node.x() - node.offsetX() * node.scaleX(), y: node.y() - node.offsetY() * node.scaleY(),
-        rotation: node.rotation(), scaleX: node.scaleX(), scaleY: node.scaleY(),
-      });
+      if (node) saved.set(id, readNodeTransform(node));
     }
     useEditor.getState().change(label, (previous) => updateObjects(previous, [...saved.keys()], (object) => {
       const transform = saved.get(object.id)!;
-      return (Object.keys(transform) as (keyof Transform)[]).some((key) => Math.abs(transform[key] - object.transform[key]) > 1e-8)
+      return !isConnector(object) && (Object.keys(transform) as (keyof Transform)[]).some((key) => Math.abs(transform[key] - object.transform[key]) > 1e-8)
         ? { ...object, transform } : object;
     }));
   }, []);
@@ -208,7 +218,7 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
     dragging.current = id;
     const state = useEditor.getState();
     if (!state.selection.includes(id)) state.setSelection([id]);
-    snap.beginDrag(id, useEditor.getState().selection, nodes.current);
+    snap.beginDrag(id, useEditor.getState().selection.filter((item) => !isConnector(state.doc.objects[item])), nodes.current);
   }, [snap.beginDrag]);
 
   const dragEnd = useCallback((id: string) => {
@@ -217,7 +227,8 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
     dragging.current = null;
     snap.endDrag();
     commitTransform(ids, '移动对象');
-  }, [commitTransform, snap.endDrag]);
+    linked.clear();
+  }, [commitTransform, snap.endDrag, linked.clear]);
 
   const pendingShape = draft && makeShape(draft, activeLayerId, style, 'preview');
   const worldProps = { x: camera.x, y: camera.y, scaleX: camera.zoom, scaleY: camera.zoom };
@@ -226,7 +237,8 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
   return <section className="work-area" aria-label="画板区域">
     <div className={`viewport cursor-${panning ? 'panning' : tool}`} ref={viewport} data-testid="viewport">
       <Stage width={size.width} height={size.height} onPointerDown={onDown} onPointerMove={onMove}
-        onPointerUp={onUp} onPointerCancel={cancelGesture} onDblClick={(event) => {
+        onPointerUp={onUp} onPointerCancel={() => { cancelGesture(); connect.cancel(); }}
+        onPointerLeave={() => { if (tool === 'connector') connect.leave(); }} onDblClick={(event) => {
           const id = objectAt(event);
           if (!id || !canSelect(doc, id)) return;
           const object = doc.objects[id];
@@ -243,18 +255,14 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
             {showGrid && <Grid width={width} height={height} zoom={camera.zoom} />}
           </Group>
         </Layer>
-        <Layer>
+        <Layer onDragMove={linked.capture}>
           <Group {...worldProps}>
-            <Group ref={world} clip={{ x: 0, y: 0, width, height }}>
-              {doc.layers.filter((layer) => layer.visible).map((layer) => <Group key={layer.id} opacity={layer.opacity} listening={!layer.locked}>
-                {doc.zOrder[layer.id].map((id) => doc.objects[id]).filter((object) => object.visible).map((object) =>
-                  <ObjectNode key={object.id} object={object} register={register} draggable={tool === 'select' && canSelect(doc, object.id)} onDragStart={dragStart} onDragEnd={dragEnd} dragPosition={snap.dragPosition} />)}
-              </Group>)}
-            </Group>
-            <Transformer ref={transformer} onTransformStart={() => snap.beginPoint(selection)}
-              onTransformEnd={() => { snap.endPoint(); commitTransform(selection, '变换对象'); }}
+            <CanvasObjects doc={doc} endpoints={linked.endpoints} selecting={tool === 'select'} selection={selection} world={world}
+              register={register} onDragStart={dragStart} onDragEnd={dragEnd} dragPosition={snap.dragPosition} />
+            <Transformer ref={transformer} onTransformStart={() => snap.beginPoint(selection)} onTransform={linked.capture}
+              onTransformEnd={() => { snap.endPoint(); commitTransform(movable, '变换对象'); linked.clear(); }}
               anchorDragBoundFunc={(_, position, event) => snap.resize(transformer.current, position, event)}
-              keepRatio={selection.length > 1} enabledAnchors={selection.length > 1 ? corners : [...corners, 'top-center', 'middle-left', 'middle-right', 'bottom-center']}
+              keepRatio={movable.length > 1} enabledAnchors={movable.length > 1 ? corners : [...corners, 'top-center', 'middle-left', 'middle-right', 'bottom-center']}
               flipEnabled={false} anchorSize={8} rotateAnchorOffset={24} rotationSnapTolerance={7.51}
               anchorStyleFunc={(anchor) => anchor.cornerRadius(anchor.hasName('rotater') ? 4 : 0)}
               borderStroke="#2563EB" anchorStroke="#2563EB" anchorFill="#FFFFFF" borderStrokeWidth={1}
@@ -267,6 +275,7 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
             {pendingShape && <ObjectNode object={pendingShape} preview />}
             {box && <Rect {...box} fill="#2563EB22" stroke="#2563EB" strokeWidth={1 / camera.zoom} />}
             <AlignmentGuides guides={snap.guides} width={width} height={height} zoom={camera.zoom} />
+            {tool === 'connector' && <ConnectorPreview preview={connect.preview} zoom={camera.zoom} />}
           </Group>
         </Layer>
       </Stage>

@@ -1,4 +1,6 @@
 import { canSelect, updateObjects, reorderObjects } from '../core/doc';
+import { detachConnector, isConnector } from '../core/connectors';
+import { toggleGroupSelection } from '../core/groups';
 import { FONT_FAMILIES } from '../core/types';
 import type { ObjectStyle, TextFormat } from '../core/types';
 import { useEditor } from '../store/editorStore';
@@ -65,6 +67,10 @@ export function Inspector() {
       }} /></label>
       <div className="palette" aria-label="预设颜色">{colors.map((color) => <button type="button" key={color} aria-label={`使用颜色 ${color}`} title={color}
         className="swatch" style={{ background: color }} onClick={() => applyStyle(canFill ? { fill: color } : { stroke: color })} />)}</div>
+      {ids.length === 1 && displayed && isConnector(displayed) && <div className="object-actions"><button type="button" onClick={() => {
+        useEditor.getState().change('解除连接', (previous) => updateObjects(previous, ids, (object) =>
+          isConnector(object) ? detachConnector(object, previous.objects) : object));
+      }}>转为普通箭头</button></div>}
     </section>
     {selectedText && <section className="panel-section">
       <h3>排版</h3>
@@ -96,8 +102,9 @@ export function Inspector() {
           return <button key={id} aria-pressed={ids.includes(id)} disabled={!canSelect(doc, id)} className="object-row" onClick={(event) => {
             const editor = useEditor.getState();
             editor.setTool('select');
-            editor.setSelection(event.shiftKey ? ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id] : [id]);
-          }}><Icon name={object.type} size={15} /><span>{object.type === 'text' ? object.text.split('\n')[0] || '文字' : object.name}</span></button>;
+            editor.setSelection(event.shiftKey ? toggleGroupSelection(doc, ids, id) : [id]);
+          }}><Icon name={isConnector(object) ? 'connector' : object.type} size={15} /><span>{object.type === 'text' ? object.text.split('\n')[0] || '文字' : object.name}</span>
+            {object.groupId && <span className="group-indicator" title="已编组"><Icon name="group" size={14} /></span>}</button>;
         })}
       </div>
       {ids.length > 0 && <div className="object-actions">

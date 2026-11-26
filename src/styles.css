@@ -57,7 +57,7 @@ input:not([type="checkbox"]):not([type="file"]), select, textarea {
 .viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
 .cursor-hand { cursor: grab; }
 .cursor-panning { cursor: grabbing; }
-.cursor-rect, .cursor-ellipse, .cursor-line, .cursor-arrow, .cursor-freehand { cursor: crosshair; }
+.cursor-rect, .cursor-ellipse, .cursor-line, .cursor-arrow, .cursor-freehand, .cursor-connector { cursor: crosshair; }
 .cursor-text { cursor: text; }
 .canvas-controls { position: absolute; left: 16px; bottom: 14px; display: flex; align-items: center; gap: 2px; border: 1px solid #DBE3EE; padding: 2px; border-radius: 10px; background: #FFFFFF; box-shadow: 0 3px 10px #233D6614; }
 .canvas-controls button { min-width: 32px; padding-inline: 5px; }
@@ -102,6 +102,10 @@ input:not([type="checkbox"]):not([type="file"]), select, textarea {
 .layer-actions button:first-child { padding-inline: 6px; font-size: 12px; border-color: var(--line); margin-right: auto; }
 .arrange-controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .arrange-controls button { padding-inline: 4px; border-color: var(--line); font-size: 12px; }
+.group-controls { display: flex; gap: 5px; }
+.group-controls button { border-color: var(--line); font-size: 12px; }
+.arrange-controls + .group-controls { margin-top: 8px; }
+.object-row .group-indicator { display: inline-flex; margin-left: auto; color: var(--muted); }
 
 .statusbar { flex: 0 0 28px; display: flex; align-items: center; gap: 16px; padding: 0 12px; background: #F8FAFC; border-top: 1px solid var(--line); color: #556681; font-size: 12px; white-space: nowrap; }
 .statusbar > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }

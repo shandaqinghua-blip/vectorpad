@@ -4,12 +4,12 @@ import { DEFAULT_TEXT } from '../core/types';
 import type { DrawObject, ObjectStyle, TextObject, Vec2 } from '../core/types';
 
 export type ShapeTool = 'rect' | 'ellipse' | 'line' | 'arrow' | 'freehand';
-export type Tool = ShapeTool | 'select' | 'text' | 'hand';
+export type Tool = ShapeTool | 'select' | 'text' | 'hand' | 'connector';
 export type Draft = { tool: ShapeTool; start: Vec2; end: Vec2; points: number[]; shift: boolean };
 
 export const TOOLS = [
   ['select', '选择', 'V'], ['rect', '矩形', 'R'], ['ellipse', '椭圆', 'O'], ['line', '直线', 'L'],
-  ['arrow', '箭头', 'A'], ['freehand', '画笔', 'P'], ['text', '文字', 'T'], ['hand', '抓手', 'H'],
+  ['arrow', '箭头', 'A'], ['connector', '连线', 'C'], ['freehand', '画笔', 'P'], ['text', '文字', 'T'], ['hand', '抓手', 'H'],
 ] as const;
 
 export function startDraft(tool: ShapeTool, point: Vec2): Draft {

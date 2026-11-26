@@ -5,6 +5,7 @@ import { Icon } from './components/Icon';
 import { Inspector } from './components/Inspector';
 import { NewDocument } from './components/NewDocument';
 import { deleteObjects, updateObjects, visibleObjects } from './core/doc';
+import { isConnector } from './core/connectors';
 import type { Doc } from './core/types';
 import { loadDraft, saveDraft } from './io/autosave';
 import { download, parseProject, serializeProject } from './io/projectFile';
@@ -81,6 +82,7 @@ export function App() {
         const actions: Record<string, () => void> = {
           z: () => state.travel(event.shiftKey ? 'redo' : 'undo'), y: () => state.travel('redo'),
           c: state.copy, v: () => state.paste(), d: () => state.paste(true),
+          g: () => state.group(event.shiftKey),
           a: () => { state.setTool('select'); state.setSelection(visibleObjects(state.doc).map((object) => object.id)); },
         };
         if (actions[key]) { event.preventDefault(); actions[key](); }
@@ -91,7 +93,8 @@ export function App() {
         const distance = event.shiftKey ? 10 : 1;
         const dx = key === 'arrowleft' ? -distance : key === 'arrowright' ? distance : 0;
         const dy = key === 'arrowup' ? -distance : key === 'arrowdown' ? distance : 0;
-        state.change('微调位置', (previous) => updateObjects(previous, state.selection, (object) => ({ ...object, transform: { ...object.transform, x: object.transform.x + dx, y: object.transform.y + dy } })));
+        state.change('微调位置', (previous) => updateObjects(previous, state.selection, (object) => isConnector(object) ? object :
+          { ...object, transform: { ...object.transform, x: object.transform.x + dx, y: object.transform.y + dy } }));
       } else if (keys.has(key)) state.setTool(keys.get(key)!);
     }
     window.addEventListener('keydown', keyboard);

@@ -11,6 +11,8 @@ const icons = {
   lock: 'M5 10h14v10H5zm3 0V7a4 4 0 0 1 8 0v3m-4 5v1', unlock: 'M5 10h14v10H5zm3 0V7a4 4 0 0 1 7-3m-3 10v2',
   up: 'M12 20V4m-5 5 5-5 5 5', down: 'M12 4v16m-5-5 5 5 5-5', snap: 'M5 5v9a7 7 0 0 0 14 0V5h-4v9a3 3 0 0 1-6 0V5zm0 4h4m6 0h4',
   layers: 'M12 3l9 5-9 5-9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5', brand: 'M5 5h6v6H5zM13 13h6v6h-6zM11 8h6v5M7 11v6h6',
+  connector: 'M3 14h5v5H3zm13-9h5v5h-5zM8 16h4a3 3 0 0 0 3-3V9',
+  group: 'M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5m4-9h6v6H7zm6 6h4v4h-4z',
 } as const;
 
 export function Icon({ name, size = 20 }: { name: keyof typeof icons; size?: number }) {
