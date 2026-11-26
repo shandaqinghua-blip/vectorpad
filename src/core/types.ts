@@ -16,6 +16,7 @@ type BaseObject = {
   style: ObjectStyle;
   visible: boolean;
   locked: boolean;
+  groupId?: string;
 };
 
 export type TextFormat = {
@@ -27,18 +28,23 @@ export type TextFormat = {
 };
 
 export type TextObject = BaseObject & TextFormat & { type: 'text'; text: string };
+export type AnchorSide = 'top' | 'right' | 'bottom' | 'left';
+export type ConnectorEnd = { objectId: string; side: AnchorSide };
+export type ConnectorBinding = { start: ConnectorEnd; end: ConnectorEnd };
+export type ArrowObject = BaseObject & { type: 'arrow'; points: number[]; headSize: number; binding?: ConnectorBinding };
 export type DrawObject =
   | (BaseObject & { type: 'rect'; w: number; h: number; cornerRadius: number })
   | (BaseObject & { type: 'ellipse'; rx: number; ry: number })
   | (BaseObject & { type: 'line'; points: number[] })
-  | (BaseObject & { type: 'arrow'; points: number[]; headSize: number })
+  | ArrowObject
   | (BaseObject & { type: 'freehand'; points: number[]; tension: number })
   | TextObject;
 
 export type Layer = { id: string; name: string; visible: boolean; locked: boolean; opacity: number };
 export type Canvas = { width: number; height: number; background: string };
+export const PROJECT_VERSION = 2;
 export type Doc = {
-  version: 1;
+  version: typeof PROJECT_VERSION;
   id: string;
   name: string;
   canvas: Canvas;

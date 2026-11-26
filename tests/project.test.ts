@@ -20,7 +20,7 @@ describe('项目 JSON', () => {
     expect(parseProject(serializeProject(doc))).toEqual(doc);
   });
   it('解释损坏的 JSON', () => expect(() => parseProject('{?')).toThrow('有效的 JSON'));
-  it('明确拒绝未知版本', () => expect(() => parseProject(JSON.stringify({ ...fixture().doc, version: 2 }))).toThrow('当前可打开版本 1'));
+  it('明确拒绝未知版本', () => expect(() => parseProject(JSON.stringify({ ...fixture().doc, version: 3 }))).toThrow('当前可打开版本 1 和 2'));
   it('拒绝缺失的对象引用', () => {
     const { doc, layer } = fixture();
     expect(() => parseProject(JSON.stringify({ ...doc, zOrder: { [layer]: [...doc.zOrder[layer], 'missing'] } }))).toThrow('缺失或重复');

@@ -1,4 +1,6 @@
-import type { Doc } from '../core/types';
+import { anchorSides, canConnect, isConnector } from '../core/connectors';
+import { PROJECT_VERSION } from '../core/types';
+import type { AnchorSide, Doc } from '../core/types';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown, max = 120): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
@@ -43,7 +45,7 @@ export function parseProject(source: string): Doc {
   let value: unknown;
   try { value = JSON.parse(source); } catch { throw new Error('文件不是有效的 JSON。'); }
   check(isRecord(value), '文件缺少画布数据。');
-  check(value.version === 1, '不支持此文件版本，当前可打开版本 1。');
+  check(value.version === 1 || value.version === PROJECT_VERSION, '不支持此文件版本，当前可打开版本 1 和 2。');
   check(id(value.id) && text(value.name) && stamp(value.createdAt) && stamp(value.updatedAt), '缺少有效的项目名称、编号或日期。');
   const { canvas, layers, objects, zOrder } = value;
   check(isRecord(canvas) && number(canvas.width, 200, 4000) && number(canvas.height, 200, 4000)
@@ -65,7 +67,42 @@ export function parseProject(source: string): Doc {
     }
   }
   check(visited.size === Object.keys(objects).length && layerIds.size === Object.keys(zOrder).length, '存在未归属的图元或图层顺序。');
-  return value as Doc;
+  if (value.version === 1) return migrateVersionOne(value, objects);
+  const doc = value as Doc;
+  validateRelationships(doc);
+  return doc;
+}
+
+function migrateVersionOne(value: Record<string, unknown>, objects: Record<string, unknown>): Doc {
+  // 旧版只包含普通图元，升级时保留原数据并清除新版保留的关联字段。
+  const migratedObjects = Object.fromEntries(Object.entries(objects).map(([key, object]) => {
+    const { groupId: _groupId, binding: _binding, ...original } = object as Record<string, unknown>;
+    return [key, original];
+  }));
+  return { ...value, version: PROJECT_VERSION, objects: migratedObjects } as Doc;
+}
+
+function validateRelationships(doc: Doc) {
+  const groups = new Map<string, { layerId: string; size: number }>();
+  for (const object of Object.values(doc.objects)) {
+    if (object.groupId !== undefined) {
+      check(id(object.groupId) && !isConnector(object), `图元 ${object.id} 的编组无效。`);
+      const group = groups.get(object.groupId);
+      check(!group || group.layerId === object.layerId, '编组成员必须处于同一图层。');
+      if (group) group.size++;
+      else groups.set(object.groupId, { layerId: object.layerId, size: 1 });
+    }
+    const { binding } = object as unknown as { binding?: unknown };
+    if (binding === undefined) continue;
+    check(object.type === 'arrow' && isRecord(binding), `图元 ${object.id} 的连接关系无效。`);
+    const { start, end } = binding;
+    check(isRecord(start) && isRecord(end) && start.objectId !== end.objectId, `连接线 ${object.id} 需要两个不同的节点。`);
+    for (const anchor of [start, end]) {
+      check(id(anchor.objectId) && Object.hasOwn(doc.objects, anchor.objectId) && canConnect(doc.objects[anchor.objectId])
+        && anchorSides.includes(anchor.side as AnchorSide), `连接线 ${object.id} 的端点无效。`);
+    }
+  }
+  check([...groups.values()].every((group) => group.size >= 2), '编组需要至少两个成员。');
 }
 
 export function serializeProject(doc: Doc): string {

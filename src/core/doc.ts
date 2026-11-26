@@ -1,4 +1,7 @@
 import type { Canvas, Doc, DrawObject, Vec2 } from './types';
+import { PROJECT_VERSION } from './types';
+import { expandGroups, groupMembers } from './groups';
+import { isConnector } from './connectors';
 
 export function makeId(): string {
   // crypto 比时间戳稳定，连续创建与粘贴不会竞争同一编号。
@@ -8,7 +11,7 @@ export function makeId(): string {
 export function createDoc(name = '未命名画布', canvas: Canvas = { width: 1280, height: 720, background: '#FFFFFF' }): Doc {
   const now = new Date().toISOString();
   const layer = { id: makeId(), name: '图层 1', visible: true, locked: false, opacity: 1 };
-  return { version: 1, id: makeId(), name, canvas, layers: [layer], objects: {}, zOrder: { [layer.id]: [] }, createdAt: now, updatedAt: now };
+  return { version: PROJECT_VERSION, id: makeId(), name, canvas, layers: [layer], objects: {}, zOrder: { [layer.id]: [] }, createdAt: now, updatedAt: now };
 }
 
 export function visibleObjects(doc: Doc): DrawObject[] {
@@ -17,10 +20,38 @@ export function visibleObjects(doc: Doc): DrawObject[] {
     : []);
 }
 
-export function canSelect(doc: Doc, id: string): boolean {
+function objectEditable(doc: Doc, id: string): boolean {
   const object = doc.objects[id];
   return !!object && object.visible && !object.locked && doc.layers.some((layer) =>
     layer.id === object.layerId && layer.visible && !layer.locked);
+}
+
+export function canSelect(doc: Doc, id: string): boolean {
+  if (!objectEditable(doc, id)) return false;
+  const groupId = doc.objects[id].groupId;
+  return !groupId || groupMembers(doc, groupId).every((member) => objectEditable(doc, member));
+}
+
+export function canGroup(doc: Doc, ids: string[]): boolean {
+  const selected = expandGroups(doc, ids);
+  const first = doc.objects[selected[0]];
+  return selected.length > 1 && !!first && selected.every((id) => canSelect(doc, id)
+    && doc.objects[id].layerId === first.layerId && !isConnector(doc.objects[id]))
+    && (!first.groupId || selected.some((id) => doc.objects[id].groupId !== first.groupId));
+}
+
+export function groupObjects(doc: Doc, ids: string[]): Doc {
+  if (!canGroup(doc, ids)) return doc;
+  const groupId = makeId();
+  return updateObjects(doc, expandGroups(doc, ids), (object) => ({ ...object, groupId }));
+}
+
+export function ungroupObjects(doc: Doc, ids: string[]): Doc {
+  return updateObjects(doc, expandGroups(doc, ids), (object) => {
+    if (!object.groupId) return object;
+    const { groupId: _groupId, ...member } = object;
+    return member;
+  });
 }
 
 export function addObjects(doc: Doc, added: DrawObject[]): Doc {
@@ -50,22 +81,49 @@ export function updateObjects(doc: Doc, ids: string[], update: (object: DrawObje
 }
 
 export function deleteObjects(doc: Doc, ids: string[]): Doc {
-  const removed = new Set(ids.filter((id) => canSelect(doc, id)));
+  return removeObjectSet(doc, new Set(expandGroups(doc, ids).filter((id) => canSelect(doc, id))));
+}
+
+export function removeObjectSet(doc: Doc, removed: Set<string>): Doc {
   if (removed.size === 0) return doc;
-  const objects = Object.fromEntries(Object.entries(doc.objects).filter(([id]) => !removed.has(id)));
-  const zOrder = Object.fromEntries(Object.entries(doc.zOrder).map(([id, order]) => [id, order.filter((item) => !removed.has(item))]));
+  const affected = new Set(removed);
+  for (const object of Object.values(doc.objects)) {
+    if (isConnector(object) && (removed.has(object.binding.start.objectId) || removed.has(object.binding.end.objectId))) affected.add(object.id);
+  }
+  const objects = Object.fromEntries(Object.entries(doc.objects).filter(([id]) => !affected.has(id)));
+  const zOrder = Object.fromEntries(Object.entries(doc.zOrder).map(([id, order]) => [id, order.filter((item) => !affected.has(item))]));
   return { ...doc, objects, zOrder };
 }
 
 export function cloneObjects(objects: DrawObject[], layerId: string, offset: Vec2): DrawObject[] {
-  return objects.map((object) => ({
-    ...structuredClone(object), id: makeId(), layerId, name: `${object.name.slice(0, 114)} 副本`, locked: false, visible: true,
-    transform: { ...object.transform, x: object.transform.x + offset.x, y: object.transform.y + offset.y },
-  }));
+  const ids = new Map(objects.map((object) => [object.id, makeId()]));
+  const groupIds = new Map<string, string>();
+  const counts = new Map<string, number>();
+  for (const { groupId } of objects) {
+    if (groupId) counts.set(groupId, (counts.get(groupId) ?? 0) + 1);
+  }
+  for (const [groupId, count] of counts) if (count > 1) groupIds.set(groupId, makeId());
+
+  return objects.map((object) => {
+    const clone: DrawObject = { ...structuredClone(object), id: ids.get(object.id)!, layerId, name: `${object.name.slice(0, 114)} 副本`, locked: false, visible: true,
+      transform: { ...object.transform, x: object.transform.x + offset.x, y: object.transform.y + offset.y } };
+    if (object.groupId && groupIds.has(object.groupId)) clone.groupId = groupIds.get(object.groupId)!;
+    else delete clone.groupId;
+    if (isConnector(clone)) {
+      const { start, end } = clone.binding;
+      const startId = ids.get(start.objectId), endId = ids.get(end.objectId);
+      if (startId && endId) clone.binding = { start: { ...start, objectId: startId }, end: { ...end, objectId: endId } };
+      else {
+        const { binding: _binding, ...arrow } = clone;
+        return { ...arrow, name: '箭头 副本' };
+      }
+    }
+    return clone;
+  });
 }
 
 export function reorderObjects(doc: Doc, ids: string[], direction: 'front' | 'back'): Doc {
-  const movable = new Set(ids.filter((id) => canSelect(doc, id)));
+  const movable = new Set(expandGroups(doc, ids).filter((id) => canSelect(doc, id)));
   if (movable.size === 0) return doc;
   const zOrder = Object.fromEntries(Object.entries(doc.zOrder).map(([layer, order]) => {
     const selected = order.filter((id) => movable.has(id));

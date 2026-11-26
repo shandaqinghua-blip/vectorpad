@@ -1,4 +1,5 @@
 import { centerTransform, pointBounds, simplifyPoints } from '../core/geometry';
+import { isConnector, resolveConnector } from '../core/connectors';
 import type { Doc, DrawObject, TextObject } from '../core/types';
 
 type TextMetrics = (text: TextObject) => { width: number; height: number };
@@ -67,7 +68,10 @@ export function exportSvg(doc: Doc, measure: TextMetrics = fallbackMetrics, tran
   const backdrop = transparent || background === 'transparent' ? '' : `<rect width="${width}" height="${height}" fill="${xml(background)}"/>`;
   let count = 0;
   const groups = doc.layers.filter((layer) => layer.visible && layer.opacity > 0).map((layer) => {
-    const content = doc.zOrder[layer.id].map((id) => exportObject(doc.objects[id], measure)).filter(Boolean);
+    const content = doc.zOrder[layer.id].map((id) => {
+      const object = doc.objects[id];
+      return exportObject(isConnector(object) ? resolveConnector(object, doc.objects) : object, measure);
+    }).filter(Boolean);
     count += content.length;
     return `<g opacity="${n(layer.opacity)}">${content.join('\n')}</g>`;
   });

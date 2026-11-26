@@ -1,5 +1,7 @@
 import { create } from 'zustand';
-import { addObjects, canSelect, cloneObjects, createDoc, visibleObjects } from '../core/doc';
+import { addObjects, canSelect, cloneObjects, createDoc, groupObjects, ungroupObjects, visibleObjects } from '../core/doc';
+import { isConnector, resolveConnector } from '../core/connectors';
+import { expandGroups } from '../core/groups';
 import { EMPTY_HISTORY, record, step } from '../core/history';
 import { activeLayerFor, editableLayer } from '../core/layers';
 import { DEFAULT_STYLE } from '../core/types';
@@ -25,11 +27,14 @@ type Editor = {
   travel: (direction: 'undo' | 'redo') => void;
   copy: () => void;
   paste: (duplicate?: boolean) => void;
+  group: (remove?: boolean) => void;
   setDefaultStyle: (patch: Partial<ObjectStyle>) => void;
 };
 
 const initial = createDoc();
-const validSelection = (doc: Doc, ids: string[]) => [...new Set(ids)].filter((id) => canSelect(doc, id));
+const validSelection = (doc: Doc, ids: string[]) => expandGroups(doc, ids).filter((id) => canSelect(doc, id));
+const copySelection = (doc: Doc, ids: string[]) => visibleObjects(doc).filter((object) => ids.includes(object.id))
+  .map((object) => isConnector(object) ? resolveConnector(object, doc.objects) : object);
 
 export const useEditor = create<Editor>((set, get) => ({
   doc: initial, activeLayerId: initial.layers[0].id, selection: [], tool: 'select',
@@ -62,18 +67,22 @@ export const useEditor = create<Editor>((set, get) => ({
   },
   copy: () => {
     const { doc, selection } = get();
-    const clipboard = visibleObjects(doc).filter((object) => selection.includes(object.id));
+    const clipboard = copySelection(doc, selection);
     if (clipboard.length) set({ clipboard, status: `已复制 ${clipboard.length} 个对象` });
   },
   paste: (duplicate = false) => {
     const { doc, selection, clipboard, activeLayerId, change } = get();
-    const source = duplicate ? visibleObjects(doc).filter((object) => selection.includes(object.id)) : clipboard;
+    const source = duplicate ? copySelection(doc, selection) : clipboard;
     if (!source.length) return;
     if (!editableLayer(doc, activeLayerId)) { get().setStatus('请先选择可编辑图层'); return; }
     const distance = duplicate ? 0 : 16;
     const added = cloneObjects(source, activeLayerId, { x: distance, y: distance });
     set({ tool: 'select' });
     change(duplicate ? '创建副本' : '粘贴对象', (current) => addObjects(current, added), added.map((object) => object.id));
+  },
+  group: (remove = false) => {
+    const { change, selection } = get();
+    change(remove ? '取消编组' : '编组', (doc) => remove ? ungroupObjects(doc, selection) : groupObjects(doc, selection));
   },
   setDefaultStyle: (patch) => set({ defaultStyle: { ...get().defaultStyle, ...patch } }),
 }));

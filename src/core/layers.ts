@@ -1,4 +1,5 @@
-import { canSelect, makeId } from './doc';
+import { canSelect, makeId, removeObjectSet } from './doc';
+import { expandGroups } from './groups';
 import type { Doc, Layer } from './types';
 
 export function editableLayer(doc: Doc, id: string) {
@@ -47,17 +48,15 @@ export function shiftLayer(doc: Doc, id: string, offset: -1 | 1): Doc {
 export function removeLayer(doc: Doc, id: string): Doc {
   const layer = doc.layers.find((item) => item.id === id);
   if (!layer || layer.locked || doc.layers.length === 1) return doc;
-  const objects = { ...doc.objects };
-  const zOrder = { ...doc.zOrder };
-  // 图层、图元和绘制顺序在同一个文档快照里更新，撤销能一次还原三者。
-  for (const objectId of zOrder[id]) delete objects[objectId];
+  const next = removeObjectSet(doc, new Set(doc.zOrder[id]));
+  const zOrder = { ...next.zOrder };
   delete zOrder[id];
-  return { ...doc, layers: doc.layers.filter((item) => item !== layer), objects, zOrder };
+  return { ...next, layers: doc.layers.filter((item) => item !== layer), zOrder };
 }
 
 export function moveToLayer(doc: Doc, ids: string[], destination: string): Doc {
   if (!editableLayer(doc, destination)) return doc;
-  const selected = new Set(ids);
+  const selected = new Set(expandGroups(doc, ids));
   const moved = doc.layers.flatMap(({ id }) => id === destination ? [] : doc.zOrder[id].filter((objectId) =>
     selected.has(objectId) && canSelect(doc, objectId)));
   if (moved.length === 0) return doc;
