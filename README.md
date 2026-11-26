@@ -25,7 +25,7 @@
 | PNG／SVG | 已实现 PNG 1–3 倍和保留文本节点的 SVG，支持透明背景 | `src/io/exportPng.ts`、`src/io/exportSvg.ts` |
 | 图层管理 | 新建、重命名、排序、显隐、锁定和不透明度，支持跨层移图及撤销删除 | `src/components/LayerPanel.tsx`、`src/core/layers.ts` |
 | 吸附与排版 | 对象边缘和中心、画布边缘和中线、网格吸附。多选支持六向对齐和横纵等距 | `src/components/useCanvasSnapping.ts`、`src/core/alignment.ts` |
-| 连接线 | 「连线」工具可连接矩形和椭圆，移动、缩放或旋转节点时端点跟随 | `src/components/useConnectorTool.ts`、`src/core/connectors.ts` |
+| 连接线 | 矩形和椭圆的端点会随节点变换。支持直线、直角折线，以及拖动端点重接 | `src/components/useConnectorTool.ts`、`src/core/connectors.ts` |
 | 对象编组 | 同层对象编组后可整体移动、缩放、旋转和复制，组关系随工程保存 | `src/components/ArrangePanel.tsx`、`src/core/groups.ts` |
 
 ## 技术栈

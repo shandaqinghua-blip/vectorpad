@@ -28,6 +28,6 @@
 }
 ```
 
-图元可带有 `groupId`。共享编号的成员属于同一图层，且一组至少含两个图元。连线是带有 `binding` 的箭头，`binding.start` 和 `binding.end` 各包含 `objectId` 与 `side`。两端引用不同的矩形或椭圆，方向取 `top`、`right`、`bottom` 或 `left`。编辑器和 SVG 导出根据节点当前变换计算端点。
+图元可带有 `groupId`。共享编号的成员属于同一图层，且一组至少含两个图元。连线是带有 `binding` 的箭头，`binding.start` 和 `binding.end` 各包含 `objectId` 与 `side`。两端引用不同的矩形或椭圆，方向取 `top`、`right`、`bottom` 或 `left`。可选的 `binding.route` 为 `straight` 或 `orthogonal`，省略时采用直线。编辑器和 SVG 导出根据节点当前变换计算端点和路径。
 
 一个对象在所属图层的 `zOrder` 中出现一次。导入时检查版本、尺寸、类型、图层、连线端点和编组关系。校验失败时画板继续显示原文档。`projectFile.ts` 负责迁移旧版，打开版本 `1` 时保留普通图元与样式，下一次保存生成版本 `2` 文件。
