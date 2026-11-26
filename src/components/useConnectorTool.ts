@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { anchorPoint, anchorSides, canConnect, connectorPath, endpointOf, isConnector, makeConnector, nearestAnchor } from '../core/connectors';
+import { anchorPoint, anchorSides, canConnect, connectorPath, endpointOf, isConnector, makeConnector, nearestAnchor, routingObstacles } from '../core/connectors';
 import { addObjects, canSelect, makeId, updateObjects, visibleObjects } from '../core/doc';
 import { editableLayer } from '../core/layers';
 import type { ConnectorBinding, ConnectorEnd, Doc, Vec2 } from '../core/types';
@@ -38,7 +38,7 @@ export function useConnectorTool(enabled: boolean, documentId: string, zoom: num
 
   function bindingFor(current: Draft, doc: Doc, hit: ConnectorEnd): ConnectorBinding | undefined {
     if (current.fixed.objectId === hit.objectId) return undefined;
-    if (current.mode === 'create') return { start: current.fixed, end: hit };
+    if (current.mode === 'create') return { start: current.fixed, end: hit, route: 'orthogonal' };
     const arrow = doc.objects[current.arrowId];
     if (arrow && isConnector(arrow)) return { ...arrow.binding, [current.endpoint]: hit };
   }
@@ -50,7 +50,7 @@ export function useConnectorTool(enabled: boolean, documentId: string, zoom: num
     const binding = current && candidate && bindingFor(current, doc, candidate);
     const editingId = current?.mode === 'edit' ? current.arrowId : undefined;
     const object = hit ? doc.objects[hit.objectId] : undefined;
-    const path = binding ? connectorPath(doc.objects, binding) : origin
+    const path = binding ? connectorPath(doc.objects, binding, binding.route === 'orthogonal' ? routingObstacles(doc.objects, doc.layers) : undefined) : origin
       ? (current.mode === 'edit' && current.endpoint === 'start' ? [point, origin] : [origin, point]) : undefined;
     setPreview({ origin, path, editingId,
       anchors: canConnect(object) ? anchorSides.map((side) => anchorPoint(object, side)) : undefined });

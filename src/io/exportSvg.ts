@@ -1,6 +1,9 @@
 import { centerTransform, pointBounds, simplifyPoints } from '../core/geometry';
-import { arrowHeadSize, isConnector, resolveConnector } from '../core/connectors';
-import type { Doc, DrawObject, TextObject } from '../core/types';
+import type { Box } from '../core/geometry';
+import { objectLabel } from '../core/labels';
+import { pathData, shapeOutline } from '../core/paths';
+import { arrowHeadSize, isConnector, resolveConnector, routingObstacles } from '../core/connectors';
+import type { DrawObject, PageContent, TextObject } from '../core/types';
 
 type TextMetrics = (text: TextObject) => { width: number; height: number };
 const fallbackMetrics: TextMetrics = (object) => ({
@@ -15,15 +18,30 @@ const n = (value: number) => Math.round(value * 1e5) / 1e5;
 
 function exportObject(object: DrawObject, measure: TextMetrics) {
   const { style, transform } = object;
-  if (!object.visible || (!style.stroke && !style.fill) || style.opacity === 0) return '';
+  if (!object.visible || (object.type !== 'image' && !style.stroke && !style.fill && !object.label) || style.opacity === 0) return '';
   const stroke = ` stroke="${xml(style.stroke ?? 'none')}" stroke-width="${n(style.strokeWidth)}" stroke-linecap="round" stroke-linejoin="round"${style.dash?.length ? ` stroke-dasharray="${style.dash.join(' ')}"` : ''}`;
   const paint = ` fill="${xml(style.fill ?? 'none')}"${stroke}`;
   let pivot = { x: 0, y: 0 };
   let shape;
   switch (object.type) {
-    case 'rect':
+    case 'rect': {
+      const { w, h, variant } = object;
+      pivot = { x: w / 2, y: h / 2 };
+      shape = variant === 'diamond' || variant === 'parallelogram' ?
+        `<polygon points="${shapeOutline(variant, w, h).map(n).join(' ')}"${paint}/>` :
+        `<rect width="${n(w)}" height="${n(h)}" rx="${n(variant === 'terminator' ? h / 2 : object.cornerRadius)}"${paint}/>`;
+      if (variant === 'swimlane') {
+        const y = n(Math.min(36, h / 3));
+        shape += `<line x1="0" x2="${n(w)}" y1="${y}" y2="${y}"${stroke}/>`;
+      }
+      break;
+    }
+    case 'path':
+      shape = `<path d="${pathData(object.contours, (value) => String(n(value)))}" fill-rule="${object.fillRule ?? 'evenodd'}"${paint}/>`;
+      break;
+    case 'image':
       pivot = { x: object.w / 2, y: object.h / 2 };
-      shape = `<rect width="${n(object.w)}" height="${n(object.h)}" rx="${n(object.cornerRadius)}"${paint}/>`;
+      shape = `<image width="${n(object.w)}" height="${n(object.h)}" href="${xml(object.src)}"/>`;
       break;
     case 'ellipse':
       shape = `<ellipse rx="${n(object.rx)}" ry="${n(object.ry)}"${paint}/>`;
@@ -59,21 +77,30 @@ function exportObject(object: DrawObject, measure: TextMetrics) {
       }
     }
   }
+  const label = objectLabel(object);
+  if (label) {
+    if (label.backdrop) shape += `<rect x="${n(label.x)}" y="${n(label.y)}" width="${n(label.width)}" height="${n(label.height)}" rx="4" fill="#FFFFFF"/>`;
+    shape += `<svg x="${n(label.x)}" y="${n(label.y)}" width="${n(label.width)}" height="${n(label.height)}" overflow="hidden"><text x="50%" y="50%" dominant-baseline="central" text-anchor="middle" font-size="${n(label.fontSize)}" font-family="system-ui" fill="#172545">${xml(label.text)}</text></svg>`;
+  }
   const center = centerTransform(transform, pivot);
   return `<g transform="translate(${n(center.x)} ${n(center.y)}) rotate(${n(transform.rotation)}) scale(${n(transform.scaleX)} ${n(transform.scaleY)}) translate(${n(-pivot.x)} ${n(-pivot.y)})" opacity="${n(style.opacity)}">${shape}</g>`;
 }
 
-export function exportSvg(doc: Doc, measure: TextMetrics = fallbackMetrics, transparent = false) {
-  const { width, height, background } = doc.canvas;
-  const backdrop = transparent || background === 'transparent' ? '' : `<rect width="${width}" height="${height}" fill="${xml(background)}"/>`;
+export function exportSvg(doc: PageContent & { name: string }, measure: TextMetrics = fallbackMetrics, transparent = false,
+  area?: { bounds: Box; ids: ReadonlySet<string> }) {
+  const { background } = doc.canvas;
+  const { x, y, width, height } = area?.bounds ?? { x: 0, y: 0, ...doc.canvas };
+  const backdrop = transparent || background === 'transparent' ? '' : `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="${xml(background)}"/>`;
+  const obstacles = Object.values(doc.objects).some((object) => isConnector(object) && object.binding.route === 'orthogonal') ?
+    routingObstacles(doc.objects, doc.layers) : undefined;
   let count = 0;
   const groups = doc.layers.filter((layer) => layer.visible && layer.opacity > 0).map((layer) => {
-    const content = doc.zOrder[layer.id].map((id) => {
+    const content = doc.zOrder[layer.id].filter((id) => !area || area.ids.has(id)).map((id) => {
       const object = doc.objects[id];
-      return exportObject(isConnector(object) ? resolveConnector(object, doc.objects) : object, measure);
+      return exportObject(isConnector(object) ? resolveConnector(object, doc.objects, obstacles) : object, measure);
     }).filter(Boolean);
     count += content.length;
     return `<g opacity="${n(layer.opacity)}">${content.join('\n')}</g>`;
   });
-  return { count, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" overflow="hidden"><title>${xml(doc.name)}</title>${backdrop}${groups.join('\n')}</svg>\n` };
+  return { count, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${x} ${y} ${width} ${height}" overflow="hidden"><title>${xml(doc.name)}</title>${backdrop}${groups.join('\n')}</svg>\n` };
 }

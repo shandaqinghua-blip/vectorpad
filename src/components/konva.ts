@@ -3,8 +3,10 @@ import 'konva/lib/shapes/Arrow.js';
 import 'konva/lib/shapes/Circle.js';
 import 'konva/lib/shapes/Ellipse.js';
 import 'konva/lib/shapes/Line.js';
+import 'konva/lib/shapes/Image.js';
+import 'konva/lib/shapes/Path.js';
 import 'konva/lib/shapes/Rect.js';
 import 'konva/lib/shapes/Text.js';
 import 'konva/lib/shapes/Transformer.js';
 
-export { Arrow, Circle, Ellipse, Group, Layer, Line, Rect, Shape, Stage, Text, Transformer } from 'react-konva/lib/ReactKonvaCore.js';
+export { Arrow, Circle, Ellipse, Group, Image, Layer, Line, Path, Rect, Shape, Stage, Text, Transformer } from 'react-konva/lib/ReactKonvaCore.js';

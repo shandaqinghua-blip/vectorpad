@@ -20,6 +20,9 @@ export function useLiveConnections(doc: Doc, nodes: RefObject<Map<string, Konva.
       ids.add(object.binding.start.objectId);
       ids.add(object.binding.end.objectId);
     }
+    if (Object.values(doc.objects).some((item) => isConnector(item) && item.binding.route === 'orthogonal')) {
+      for (const object of Object.values(doc.objects)) if (canConnect(object)) ids.add(object.id);
+    }
     return ids;
   }, [doc.objects]);
 

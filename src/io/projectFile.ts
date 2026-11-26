@@ -1,5 +1,7 @@
 import { anchorSides, canConnect, isConnector } from '../core/connectors';
 import { PROJECT_VERSION } from '../core/types';
+import { MAX_PAGES } from '../core/pages';
+import { MAX_PATH_NODES } from '../core/paths';
 import type { AnchorSide, Doc } from '../core/types';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -16,6 +18,14 @@ function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
+const coordinate = (value: unknown) => number(value, -1e8, 1e8);
+const point = (value: unknown) => isRecord(value) && coordinate(value.x) && coordinate(value.y);
+const optionalPoint = (value: unknown) => value === undefined || point(value);
+export const MAX_PROJECT_BYTES = 32 * 1024 * 1024;
+export const MAX_IMAGE_DATA = 3 * 1024 * 1024;
+export const imageData = (value: unknown): value is string => typeof value === 'string' && value.length <= MAX_IMAGE_DATA
+  && /^data:image\/(png|jpeg|webp);base64,[a-z\d+/]+={0,2}$/i.test(value);
+
 function validObject(value: unknown) {
   if (!isRecord(value)) return false;
   const { name, layerId, transform, style, visible, locked } = value;
@@ -25,8 +35,19 @@ function validObject(value: unknown) {
   if (!isRecord(style) || !color(style.stroke) || !color(style.fill) || !number(style.strokeWidth, 0, 20) || !number(style.opacity, 0, 1)
     || (style.dash !== null && !(Array.isArray(style.dash) && style.dash.length <= 12 && style.dash.every((item) => number(item, 0, 1000))))) return false;
 
+  if (value.label !== undefined && (typeof value.label !== 'string' || value.label.length > 500)) return false;
   switch (value.type) {
-    case 'rect': return number(value.w, 0.01, 1e7) && number(value.h, 0.01, 1e7) && number(value.cornerRadius, 0, 1e7);
+    case 'rect': return number(value.w, 0.01, 1e7) && number(value.h, 0.01, 1e7) && number(value.cornerRadius, 0, 1e7)
+      && (value.variant === undefined || ['diamond', 'parallelogram', 'terminator', 'swimlane'].includes(String(value.variant)));
+    case 'image': return number(value.w, 0.01, 1e7) && number(value.h, 0.01, 1e7) && imageData(value.src);
+    case 'path': {
+      if (value.fillRule !== undefined && value.fillRule !== 'evenodd' && value.fillRule !== 'nonzero') return false;
+      if (!Array.isArray(value.contours) || !value.contours.length || value.contours.length > MAX_PATH_NODES / 2) return false;
+      let total = 0;
+      return value.contours.every((item) => isRecord(item) && bool(item.closed) && Array.isArray(item.nodes) && item.nodes.length >= 2
+        && (total += item.nodes.length) <= MAX_PATH_NODES && item.nodes.every((node) => isRecord(node) && point(node)
+          && optionalPoint(node.incoming) && optionalPoint(node.outgoing)));
+    }
     case 'ellipse': return number(value.rx, 0.01, 1e7) && number(value.ry, 0.01, 1e7);
     case 'text': return typeof value.text === 'string' && value.text.length <= 4000 && text(value.fontFamily)
       && number(value.fontSize, 6, 200) && typeof value.fontWeight === 'number' && [400, 600, 700].includes(value.fontWeight)
@@ -42,11 +63,31 @@ function validObject(value: unknown) {
 }
 
 export function parseProject(source: string): Doc {
+  check(source.length <= MAX_PROJECT_BYTES, '工程文件过大。');
   let value: unknown;
   try { value = JSON.parse(source); } catch { throw new Error('文件不是有效的 JSON。'); }
   check(isRecord(value), '文件缺少画布数据。');
-  check(value.version === 1 || value.version === PROJECT_VERSION, '不支持此文件版本，当前可打开版本 1 和 2。');
+  check(value.version === 1 || value.version === 2 || value.version === PROJECT_VERSION, '不支持此文件版本，当前可打开版本 1、2 和 3。');
   check(id(value.id) && text(value.name) && stamp(value.createdAt) && stamp(value.updatedAt), '缺少有效的项目名称、编号或日期。');
+  validatePage(value, value.version === 1);
+  if (value.version === 1) return migrateVersionOne(value, value.objects as Record<string, unknown>);
+  if (value.version === 2) { const { page: _page, ...original } = value; return { ...original, version: PROJECT_VERSION } as Doc; }
+  const { page } = value;
+  if (page !== undefined) {
+    check(isRecord(page) && isRecord(page.current) && id(page.current.id) && text(page.current.name)
+      && Array.isArray(page.others) && page.others.length < MAX_PAGES && Array.isArray(page.order), '工程的页面信息无效。');
+    const ids = new Set([page.current.id]);
+    for (const item of page.others) {
+      check(isRecord(item) && id(item.id) && text(item.name) && !ids.has(item.id), '页面存在无效或重复的编号。');
+      ids.add(item.id);
+      validatePage(item);
+    }
+    check(page.order.length === ids.size && page.order.every((key) => ids.delete(key)), '页面顺序无效。');
+  }
+  return value as Doc;
+}
+
+function validatePage(value: Record<string, unknown>, legacy = false) {
   const { canvas, layers, objects, zOrder } = value;
   check(isRecord(canvas) && number(canvas.width, 200, 4000) && number(canvas.height, 200, 4000)
     && (hex(canvas.background) || canvas.background === 'transparent'), '画布尺寸或背景无效。');
@@ -67,10 +108,7 @@ export function parseProject(source: string): Doc {
     }
   }
   check(visited.size === Object.keys(objects).length && layerIds.size === Object.keys(zOrder).length, '存在未归属的图元或图层顺序。');
-  if (value.version === 1) return migrateVersionOne(value, objects);
-  const doc = value as Doc;
-  validateRelationships(doc);
-  return doc;
+  if (!legacy) validateRelationships(value as Doc);
 }
 
 function migrateVersionOne(value: Record<string, unknown>, objects: Record<string, unknown>): Doc {
@@ -79,7 +117,8 @@ function migrateVersionOne(value: Record<string, unknown>, objects: Record<strin
     const { groupId: _groupId, binding: _binding, ...original } = object as Record<string, unknown>;
     return [key, original];
   }));
-  return { ...value, version: PROJECT_VERSION, objects: migratedObjects } as Doc;
+  const { page: _page, ...original } = value;
+  return { ...original, version: PROJECT_VERSION, objects: migratedObjects } as Doc;
 }
 
 function validateRelationships(doc: Doc) {
@@ -96,6 +135,8 @@ function validateRelationships(doc: Doc) {
     if (binding === undefined) continue;
     check(object.type === 'arrow' && isRecord(binding), `图元 ${object.id} 的连接关系无效。`);
     check(binding.route === undefined || binding.route === 'straight' || binding.route === 'orthogonal', `连接线 ${object.id} 的走线方式无效。`);
+    check(binding.waypoints === undefined || (Array.isArray(binding.waypoints) && binding.waypoints.length <= 12
+      && binding.waypoints.every(point)), `连接线 ${object.id} 的折点无效。`);
     const { start, end } = binding;
     check(isRecord(start) && isRecord(end) && start.objectId !== end.objectId, `连接线 ${object.id} 需要两个不同的节点。`);
     for (const anchor of [start, end]) {

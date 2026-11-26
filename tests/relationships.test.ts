@@ -119,11 +119,11 @@ describe('编组与工程版本', () => {
     expect(first.groupId).not.toBe(moved.objects[left.id].groupId);
   });
 
-  it('打开 v1 将已有普通箭头和图形升级到 v2', () => {
+  it('打开 v1 将已有普通箭头和图形升级到 v3', () => {
     const { doc, line } = diagram();
     const old = { ...doc, version: 1, objects: { ...doc.objects, [line.id]: detachConnector(line, doc.objects) } };
     const migrated = parseProject(JSON.stringify(old));
-    expect(migrated).toEqual({ ...old, version: 2 });
+    expect(migrated).toEqual({ ...old, version: 3 });
   });
 
   it('拒绝不存在的锚点和缺少组员的工程', () => {

@@ -2,7 +2,7 @@
 
 ## 数据如何流动
 
-1. `index.html` 加载 `main.tsx`，`main.tsx` 把 `App` 放上页面。`App` 组装工具栏、画布和属性面板。
+1. `index.html` 加载 `main.tsx`，`main.tsx` 根据地址打开画板或只读查看页。画板由 `App` 组装工具栏、画布和属性面板。
 2. `CanvasStage` 把鼠标位置从屏幕像素换算为画布单位。`drawTool` 根据起点、终点和 Shift 键生成图元草案，移动过程只在覆盖层展示预览。
 3. 松开鼠标后，`editorStore` 调用 `core/doc` 更新文档，并把前后快照交给 `core/history`。界面订阅文档并重绘。
 4. 点击保存时，`projectFile` 把同一个文档打包为本地 JSON。打开时先校验文件，再由状态层换入文档。导出只读文档，不经过画布叠层。
@@ -27,7 +27,7 @@
 | `src/components/konva.ts` | 注册项目使用的 Konva 图元，统一渲染适配入口。 |
 | `src/components/Inspector.tsx` | 展示对象列表、外观和文字属性，把输入转换为更新命令。 |
 | `src/components/TextOverlay.tsx` | 使用原生文本框处理多行文字和中文输入法。完成后提交文本修改。 |
-| `src/components/NewDocument.tsx`、`ExportDialog.tsx` | 收集新画布参数或导出参数，分别调用文档工厂、SVG 和 PNG 导出。 |
+| `src/components/NewDocument.tsx`、`ExportDialog.tsx` | 收集新画布参数或导出参数，分别调用文档工厂、模板或 SVG、PNG、PDF 导出。 |
 | `src/components/Icon.tsx` | 保存原创控件图标的矢量线条，仅用于工具界面。 |
 | `src/tools/drawTool.ts` | 定义工具和快捷键、规范拖拽方向、生成图形、限制画笔采样。 |
 | `src/store/editorStore.ts` | 提供文档、选中项、默认样式、剪贴板和历史的统一入口。 |
@@ -36,9 +36,14 @@
 | `src/core/geometry.ts` | 计算包围盒、画布坐标转换、比例与旋转中心。 |
 | `src/core/layers.ts`、`alignment.ts` | 更新图层及对象归属，并计算吸附、对齐和等距排布。 |
 | `src/core/connectors.ts`、`groups.ts` | 计算连接锚点及连线路径，展开整组选择供图层和对象操作复用。 |
-| `src/core/orthogonalRouting.ts` | 根据两端节点的边界和锚点方向生成水平、垂直线段，优先选避开两端节点的较短路径。 |
+| `src/core/orthogonalRouting.ts` | 根据锚点方向、画布上的可见节点和可选的手动折点生成水平、垂直线段。 |
+| `src/core/autoLayout.ts`、`templates.ts` | 根据连线推算节点布局，或一次创建带图形和连线的可编辑文档。 |
+| `src/core/paths.ts`、`booleanPaths.ts` | 处理路径节点、曲线控制点和轮廓运算。转换后的路径和普通形状共用样式及历史。 |
+| `src/core/pages.ts`、`src/components/PageStrip.tsx` | 维护页面顺序及当前页，把切换入口接到编辑器状态。每页使用现有的图层和对象结构。 |
 | `src/core/history.ts` | 记录编辑前后状态，执行撤销重做并限制为 100 步。 |
 | `src/io/projectFile.ts` | 读写 `.vproj.json`，验证图层和对象关系，发起文件下载。 |
+| `src/io/importAsset.ts`、`importSvg.ts` | 将压缩位图或 SVG 的可编辑路径送入当前页。 |
+| `src/io/shareLink.ts`、`collaboration.ts` | 生成可解析的只读链接，或对齐协作双方的图稿版本，并处理同时编辑产生的冲突。 |
 | `src/io/autosave.ts` | 把最近一次草稿保存到当前浏览器的 IndexedDB。 |
 | `src/io/exportSvg.ts`、`exportPng.ts` | SVG 逐图元生成。PNG 将相同的导出内容绘成位图，支持不同尺寸。 |
 | `tests/editor.test.ts`、`project.test.ts` | 分别验证编辑和历史、工程文件和 SVG，可在没有浏览器界面的环境运行。 |
@@ -79,7 +84,7 @@
 - 选「连线」工具，在两个矩形或椭圆的边缘依次点击，也可以从一个节点拖到另一个节点。端点存图元编号和边缘位置，拖动及导出时使用节点实时变换。删除节点时，关联连线随同移除，并可在一次撤销中恢复。右侧可将选中的连接线转为当前位置的普通箭头。
 - 选中一条连接线后，在右侧「走线方式」切换直线或直角折线。拖动任一端的圆形手柄到另一图形的边缘即可重接。松手时没有有效目标，或按 `Esc` 取消时，原先的连接保留。
 - 多选同一图层的图元后，点「编组」即可整体移动、缩放、旋转、复制及跨层移动。排列将一组视为一个单元。复制连接线及其两个节点时会把新连线绑定到副本。单独复制线段会生成一条普通箭头。
-- 版本 `2` 记录以上两种关系。版本 `1` 的图形打开后仍可编辑。[工程文件格式](file-format.md)
+- 版本 `3` 记录现有连接、折点和编组。版本 `1`、`2` 的工程打开后可继续编辑。[工程文件格式](file-format.md)
 
 ## 首次上传与发布
 

@@ -4,6 +4,7 @@ import { isConnector, resolveConnector } from '../core/connectors';
 import { expandGroups } from '../core/groups';
 import { EMPTY_HISTORY, record, step } from '../core/history';
 import { activeLayerFor, editableLayer } from '../core/layers';
+import { switchPage } from '../core/pages';
 import { DEFAULT_STYLE } from '../core/types';
 import type { History } from '../core/history';
 import type { Doc, DrawObject, ObjectStyle } from '../core/types';
@@ -22,7 +23,9 @@ type Editor = {
   setTool: (tool: Tool) => void;
   setSelection: (ids: string[]) => void;
   selectLayer: (id: string) => void;
+  selectPage: (id: string) => void;
   replace: (doc: Doc, label: string) => void;
+  applyRemote: (doc: Doc, label: string) => void;
   change: (label: string, edit: (doc: Doc) => Doc, selection?: string[], destinationLayer?: string) => void;
   travel: (direction: 'undo' | 'redo') => void;
   copy: () => void;
@@ -45,7 +48,14 @@ export const useEditor = create<Editor>((set, get) => ({
   selectLayer: (id) => {
     if (get().doc.layers.some((layer) => layer.id === id)) set({ activeLayerId: id });
   },
+  selectPage: (id) => {
+    const doc = switchPage(get().doc, id);
+    if (doc !== get().doc) set({ doc, activeLayerId: activeLayerFor(doc), selection: [], status: '已切换页面' });
+  },
   replace: (doc, status) => set({ doc, status, activeLayerId: activeLayerFor(doc), selection: [], history: EMPTY_HISTORY }),
+  applyRemote: (doc, status) => set({
+    doc, status, activeLayerId: activeLayerFor(doc, get().activeLayerId), selection: validSelection(doc, get().selection), history: EMPTY_HISTORY,
+  }),
   change: (label, edit, selection, destinationLayer) => {
     const state = get();
     const before = state.doc;
@@ -61,8 +71,9 @@ export const useEditor = create<Editor>((set, get) => ({
     const result = step(get().history, direction);
     if (result) {
       const preferred = direction === 'undo' ? result.command.activeLayer?.before : result.command.activeLayer?.after;
-      set({ doc: result.doc, history: result.history, activeLayerId: activeLayerFor(result.doc, preferred ?? get().activeLayerId),
-        selection: validSelection(result.doc, get().selection), status: `${direction === 'undo' ? '已撤销' : '已重做'}：${result.command.label}` });
+      const doc = result.doc;
+      set({ doc, history: result.history, activeLayerId: activeLayerFor(doc, preferred ?? get().activeLayerId),
+        selection: validSelection(doc, get().selection), status: `${direction === 'undo' ? '已撤销' : '已重做'}：${result.command.label}` });
     }
   },
   copy: () => {

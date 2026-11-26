@@ -8,6 +8,8 @@ import { Icon } from './Icon';
 import { LayerPanel } from './LayerPanel';
 import { ArrangePanel } from './ArrangePanel';
 import { ConnectorFields } from './ConnectorFields';
+import { LayoutActions } from './LayoutActions';
+import { PathActions } from './PathActions';
 
 const colors = ['#172545', '#111827', '#64748B', '#FFFFFF', '#2563EB', '#DBEAFE', '#0E7490', '#10B981', '#F59E0B', '#EF4444', '#C026D3', '#7C3AED'];
 const dashChoices = [{ name: '实线', value: null }, { name: '点线', value: [1, 4] }, { name: '短划线', value: [8, 5] }];
@@ -31,6 +33,7 @@ export function Inspector() {
   const displayed = ids.length ? doc.objects[ids[0]] : null;
   const style = displayed?.style ?? defaultStyle;
   const selectedText = displayed?.type === 'text' ? displayed : null;
+  const labelTarget = ids.length === 1 && displayed && (displayed.type === 'rect' || displayed.type === 'ellipse' || displayed.type === 'arrow') ? displayed : null;
   const canFill = displayed?.type !== 'line' && displayed?.type !== 'arrow' && displayed?.type !== 'freehand';
 
   function applyStyle(patch: Partial<ObjectStyle>) {
@@ -68,6 +71,13 @@ export function Inspector() {
       }} /></label>
       <div className="palette" aria-label="预设颜色">{colors.map((color) => <button type="button" key={color} aria-label={`使用颜色 ${color}`} title={color}
         className="swatch" style={{ background: color }} onClick={() => applyStyle(canFill ? { fill: color } : { stroke: color })} />)}</div>
+      {labelTarget && <label className="dialog-field">图形标签<input key={labelTarget.id + (labelTarget.label ?? '')}
+        defaultValue={labelTarget.label ?? ''} maxLength={500} placeholder="例如：是"
+        onBlur={(event) => {
+          const label = event.target.value.trim();
+          if (label === (labelTarget.label ?? '')) return;
+          useEditor.getState().change('更新标签', (doc) => updateObjects(doc, [labelTarget.id], (object) => ({ ...object, label: label || undefined })));
+        }} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} /></label>}
       {ids.length === 1 && displayed && isConnector(displayed) && <ConnectorFields object={displayed} />}
     </section>
     {selectedText && <section className="panel-section">
@@ -90,6 +100,8 @@ export function Inspector() {
       }} /></label>
     </section>}
     <ArrangePanel />
+    <LayoutActions />
+    <PathActions />
     <LayerPanel />
     <section className="panel-section object-panel">
       <div className="section-heading"><h3>对象</h3><span>{Object.keys(doc.objects).length}</span></div>
@@ -101,7 +113,7 @@ export function Inspector() {
             const editor = useEditor.getState();
             editor.setTool('select');
             editor.setSelection(event.shiftKey ? toggleGroupSelection(doc, ids, id) : [id]);
-          }}><Icon name={isConnector(object) ? 'connector' : object.type} size={15} /><span>{object.type === 'text' ? object.text.split('\n')[0] || '文字' : object.name}</span>
+          }}><Icon name={isConnector(object) ? 'connector' : object.type} size={15} /><span>{object.type === 'text' ? object.text.split('\n')[0] || '文字' : object.label || object.name}</span>
             {object.groupId && <span className="group-indicator" title="已编组"><Icon name="group" size={14} /></span>}</button>;
         })}
       </div>

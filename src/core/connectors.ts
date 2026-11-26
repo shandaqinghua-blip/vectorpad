@@ -1,4 +1,7 @@
 import type { AnchorSide, ArrowObject, ConnectorBinding, ConnectorEnd, Doc, DrawObject, ObjectStyle, Vec2 } from './types';
+import { pointBounds } from './geometry';
+import type { Box } from './geometry';
+import { transformPoint, shapeOutline } from './paths';
 import { orthogonalRoute } from './orthogonalRouting';
 import type { Port } from './orthogonalRouting';
 
@@ -30,7 +33,8 @@ function dimensions(object: Node) {
 
 export function anchorPoint(object: Node, side: AnchorSide): Vec2 {
   const { halfX, halfY, center, cos, sin } = dimensions(object);
-  const dx = side === 'left' ? -halfX : side === 'right' ? halfX : 0;
+  const sideInset = object.type === 'rect' && object.variant === 'parallelogram' ? 0.8 : 1;
+  const dx = side === 'left' ? -halfX * sideInset : side === 'right' ? halfX * sideInset : 0;
   const dy = side === 'top' ? -halfY : side === 'bottom' ? halfY : 0;
   return { x: center.x + dx * cos - dy * sin, y: center.y + dx * sin + dy * cos };
 }
@@ -43,7 +47,10 @@ export function nearestAnchor(objects: Node[], point: Vec2, tolerance: number): 
     const { halfX, halfY, center, cos, sin } = dimensions(object);
     const dx = point.x - center.x, dy = point.y - center.y;
     const x = (dx * cos + dy * sin) / halfX, y = (dy * cos - dx * sin) / halfY;
-    const inside = object.type === 'ellipse' ? x * x + y * y <= 1 : Math.abs(x) <= 1 && Math.abs(y) <= 1;
+    const inside = object.type === 'ellipse' ? x * x + y * y <= 1 :
+      object.variant === 'diamond' ? Math.abs(x) + Math.abs(y) <= 1 :
+        object.variant === 'parallelogram' ? Math.abs(y) <= 1 && Math.abs(x + y * 0.2) <= 0.8 :
+          Math.abs(x) <= 1 && Math.abs(y) <= 1;
     if (inside) minDistance = Infinity;
     for (const side of anchorSides) {
       const anchor = anchorPoint(object, side);
@@ -72,15 +79,38 @@ function connectorPort(node: Node, side: AnchorSide): Port {
   return { point, outward, bounds: { x: center.x - width, y: center.y - height, width: width * 2, height: height * 2 } };
 }
 
-export function connectorPath(objects: Doc['objects'], binding: ConnectorBinding): Vec2[] {
+export function routingObstacles(objects: Doc['objects'], layers?: Doc['layers']) {
+  const hidden = new Set(layers?.filter((layer) => !layer.visible || layer.opacity === 0).map((layer) => layer.id));
+  const result = new Map<string, Box>();
+  for (const object of Object.values(objects)) {
+    if (!canConnect(object) || !object.visible || !object.style.opacity || hidden.has(object.layerId)) continue;
+    // 泳道是包住步骤的容器，连线需要能穿过它的边界。
+    if (object.type === 'rect' && object.variant === 'swimlane') continue;
+    if (object.type === 'rect' && (object.variant === 'diamond' || object.variant === 'parallelogram')) {
+      const outline = shapeOutline(object.variant, object.w, object.h);
+      const points = outline.flatMap((x, index) => {
+        if (index % 2) return [];
+        const p = transformPoint({ x, y: outline[index + 1] }, object.transform, { x: object.w / 2, y: object.h / 2 });
+        return [p.x, p.y];
+      });
+      result.set(object.id, pointBounds(points));
+    } else result.set(object.id, connectorPort(object, 'right').bounds);
+  }
+  return result;
+}
+
+export function connectorPath(objects: Doc['objects'], binding: ConnectorBinding, obstacles?: Map<string, Box>): Vec2[] {
   const start = objects[binding.start.objectId], end = objects[binding.end.objectId];
   if (!canConnect(start) || !canConnect(end)) return [];
-  if (binding.route === 'orthogonal') return orthogonalRoute(connectorPort(start, binding.start.side), connectorPort(end, binding.end.side));
+  if (binding.route === 'orthogonal') {
+    const boxes = [...(obstacles ?? routingObstacles(objects))].filter(([id]) => id !== start.id && id !== end.id).map(([, box]) => box);
+    return orthogonalRoute(connectorPort(start, binding.start.side), connectorPort(end, binding.end.side), boxes, binding.waypoints);
+  }
   return [anchorPoint(start, binding.start.side), anchorPoint(end, binding.end.side)];
 }
 
-export function resolveConnector(arrow: ConnectedArrow, objects: Doc['objects']): ConnectedArrow {
-  const path = connectorPath(objects, arrow.binding);
+export function resolveConnector(arrow: ConnectedArrow, objects: Doc['objects'], obstacles?: Map<string, Box>): ConnectedArrow {
+  const path = connectorPath(objects, arrow.binding, obstacles);
   if (path.length < 2) return arrow;
   const start = path[0];
   return { ...arrow, transform: { ...start, rotation: 0, scaleX: 1, scaleY: 1 },

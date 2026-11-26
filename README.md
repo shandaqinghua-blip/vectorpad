@@ -2,7 +2,7 @@
 
 ## 项目简介
 
-面向课堂示意图、流程图和报告配图的浏览器矢量工具。打开画板即可拖拽图形、输入文字、调整属性并保存为可复用的工程文件。作品数据保存在浏览器或本地文件中。
+面向课堂示意图、流程图和报告配图的浏览器矢量工具。打开画板即可拖拽图形、输入文字、调整属性并保存为可复用的工程文件。作品数据可保存在浏览器或本地文件中，也可通过只读链接分享，或在浏览器之间直接同步。
 
 ![矢量画板界面](docs/media/interface.png)
 
@@ -14,7 +14,7 @@
 
 ## 功能清单
 
-| 赛题要求 | 首版情况 | 实现入口 |
+| 功能 | 实现情况 | 实现入口 |
 | --- | --- | --- |
 | 基础绘图 | 已实现矩形、椭圆、直线、箭头和自由画笔，可拖拽预览 | `src/tools/drawTool.ts`、`src/components/CanvasStage.tsx` |
 | 文字工具 | 已实现多行输入、文字再编辑、字体、字号、颜色、字重、对齐及行高 | `src/components/TextOverlay.tsx`、`src/components/Inspector.tsx` |
@@ -22,11 +22,15 @@
 | 颜色与样式 | 已实现填充、描边、颜色面板、预设色、线宽、透明度及线型 | `src/components/Inspector.tsx` |
 | 本地保存和打开 | 已实现 `.vproj.json` 文件存取、版本校验及 IndexedDB 草稿恢复 | `src/io/projectFile.ts`、`src/io/autosave.ts` |
 | 撤销／重做 | 已实现 100 条历史 | `src/core/history.ts` |
-| PNG／SVG | 已实现 PNG 1–3 倍和保留文本节点的 SVG，支持透明背景 | `src/io/exportPng.ts`、`src/io/exportSvg.ts` |
+| PNG／SVG／PDF | PNG 1–3 倍、保留文本节点的 SVG，以及页面图像式 PDF。支持当前页和选区，PDF 也可导出全部页 | `src/components/ExportDialog.tsx`、`src/io/` |
 | 图层管理 | 新建、重命名、排序、显隐、锁定和不透明度，支持跨层移图及撤销删除 | `src/components/LayerPanel.tsx`、`src/core/layers.ts` |
 | 吸附与排版 | 对象边缘和中心、画布边缘和中线、网格吸附。多选支持六向对齐和横纵等距 | `src/components/useCanvasSnapping.ts`、`src/core/alignment.ts` |
-| 连接线 | 矩形和椭圆的端点会随节点变换。支持直线、直角折线，以及拖动端点重接 | `src/components/useConnectorTool.ts`、`src/core/connectors.ts` |
+| 连接线与标签 | 端点随图形移动，可拖动重接。支持直线、自动避让图形的直角折线和手动折点，形状与连线均可添加标签 | `src/core/connectors.ts`、`src/core/labels.ts` |
 | 对象编组 | 同层对象编组后可整体移动、缩放、旋转和复制，组关系随工程保存 | `src/components/ArrangePanel.tsx`、`src/core/groups.ts` |
+| 流程图与模板 | 搜索并绘制判断菱形、输入输出、开始／结束及泳道。内置学生登录、项目组织结构模板，可按连接关系自动排版 | `src/core/templates.ts`、`src/core/autoLayout.ts` |
+| 多页 | 一个工程最多 24 页，各页有独立的画布、图层和对象，可重命名或撤销删除 | `src/core/pages.ts`、`src/components/PageStrip.tsx` |
+| 素材与路径 | 导入 PNG、JPEG、WebP 和 SVG 基础形状或路径。支持钢笔、节点、曲线控制点以及合并、交集、差集 | `src/io/importAsset.ts`、`src/core/paths.ts` |
+| 分享与协作 | 小型图稿可生成只读快照链接。两人交换连接码后可实时编辑，独立对象的修改会合并 | `src/io/shareLink.ts`、`src/io/collaboration.ts` |
 
 ## 技术栈
 
@@ -38,6 +42,8 @@
 | 核心与构建 | TypeScript 5.9.3、Vite 8.3.8 | 用类型约束文档结构，打包为 `dist/` |
 | 核心测试 | Vitest 5.1.1 | 检查几何、命令栈、工程文件和 SVG |
 | 本地存储 | 浏览器 IndexedDB、JSON | 自动保存草稿、下载和打开工程 |
+| 按需加载 | svgpath 2.6.0、polygon-clipping 0.15.7 | 解析 SVG 路径命令和计算轮廓布尔运算 |
+| 分享与协作 | 浏览器压缩 API、WebRTC 数据通道 | 生成自包含链接和在两端之间同步图稿 |
 
 ## 架构说明
 
@@ -71,6 +77,17 @@ npm.cmd run dev
 | `npm.cmd run build` | 生成 `dist/index.html` 与静态资源 |
 | `npm.cmd run preview` | 用浏览器验证生产构建 |
 
+## 新功能操作
+
+1. 选择 **新建 → 学生登录流程**。选中形状或箭头，在属性栏的「图形标签」中改字。需要重排时，按 Esc 清空选择后点击「从上到下」或「从左到右」。
+2. 选择直角连接线后点击「添加拖动点」，拖动画布上的实心控制点指定走线。点击「恢复自动」清除手动折点。
+3. 用画布上方的「＋」添加页面。点「导入」放入图片或 SVG。导入的 SVG 基础形状转换成可编辑路径，复杂样式和文字可能被简化或跳过。
+4. 用钢笔逐点勾线，按 Enter 完成，或点击首点闭合。用节点工具拖控制点，双击节点可以切换曲率。选择同层闭合路径后可做合并、交集、差集。布尔运算会把曲线近似成短线段。
+5. 从「导出」选择格式和范围。PDF 适用于整份画稿交付，页面内容以图像保存。SVG 保留矢量和文字。
+6. 「分享」可生成含画稿数据的只读链接。实时协作由两人交换邀请和确认码建立连接。双方保持页面打开，同一对象同时修改时保留发起方的版本。部分校园或公司网络可能阻止直连。
+
+界面和画板仍可静态部署。SVG 导入、轮廓计算、PDF 和协作在使用时才加载。大图片导入时会缩小并压缩，画板只渲染当前页面。本次生产构建的编辑器首屏 JS 和 CSS 合计约 198 kB（gzip），上一版约 188 kB。
+
 ## 目录结构
 
 - `src/components/` 放 React 工作台、Konva 渲染与属性面板。
@@ -82,13 +99,14 @@ npm.cmd run dev
 
 ## 文件格式
 
-`.vproj.json` 使用 JSON。当前保存版本为 `2`，读取版本 `1` 会自动升级。`canvas` 保存画布，`layers` 保存图层，`objects` 保存图元及其连接和编组关系，`zOrder` 表示每层由底到顶的绘制顺序。[工程文件格式](docs/file-format.md)
+`.vproj.json` 使用 JSON。当前保存版本为 `3`，读取版本 `1` 或 `2` 会自动升级。`canvas` 保存画布，`layers` 保存图层，`objects` 保存图元及其连接和编组关系，`zOrder` 表示每层由底到顶的绘制顺序，其他页面放在 `page` 下。[工程文件格式](docs/file-format.md)
 
 ## 快捷键表
 
 | 操作 | 快捷键 |
 | --- | --- |
 | 选择／矩形／椭圆／直线／箭头／连线／画笔／文字／抓手 | `V`、`R`、`O`、`L`、`A`、`C`、`P`、`T`、`H` |
+| 钢笔／节点 | `B`、`N` |
 | 编组／取消编组 | `Ctrl+G`、`Ctrl+Shift+G` |
 | 追加或移除选中对象／全选／取消 | `Shift` 单击、`Ctrl+A`、`Esc` |
 | 复制／粘贴／原地副本／删除 | `Ctrl+C`、`Ctrl+V`、`Ctrl+D`、`Delete` |
@@ -104,7 +122,7 @@ npm.cmd run dev
 
 ## 第三方资源与许可证
 
-React、Konva、react-konva、Zustand、Vite、Vitest 使用 MIT 许可证，TypeScript 使用 Apache-2.0。完整锁定版本见 `package-lock.json`。应用使用系统字体和自绘图标。Krita（主体 GPLv3，单个文件可有不同声明）与 Pixelorama（MIT）作为架构参考，本项目未使用两个项目的源码或素材。项目采用 MIT。[项目许可证](LICENSE) · [Krita 授权](https://krita.org/en/about/license/) · [Pixelorama 授权](https://github.com/Orama-Interactive/Pixelorama/blob/master/LICENSE)
+React、Konva、react-konva、Zustand、Vite、Vitest 使用 MIT 许可证，TypeScript 使用 Apache-2.0。完整锁定版本见 `package-lock.json`。应用使用系统字体和自绘图标。Krita（主体 GPLv3，单个文件可有不同声明）与 Pixelorama（MIT）作为架构参考，本项目未使用两个项目的源码或素材。svgpath 和 polygon-clipping 使用 MIT，间接依赖 splaytree 使用 MIT，robust-predicates 使用 Unlicense。项目采用 MIT。[项目许可证](LICENSE) · [Krita 授权](https://krita.org/en/about/license/) · [Pixelorama 授权](https://github.com/Orama-Interactive/Pixelorama/blob/master/LICENSE)
 
 ## AI 工具使用声明
 
@@ -113,6 +131,7 @@ React、Konva、react-konva、Zustand、Vite、Vitest 使用 MIT 许可证，Typ
 | Codex | 选型与分层 | AI 比较候选，用户确认方案 A 和五层方案。 |
 | Codex | 交互开发 | 用户确定首版必做和进阶边界，AI 编写工作台与图元操作。 |
 | Codex | 存取、测试与修复 | AI 编写测试、实测浏览器和修复文字焦点、变换手柄等问题。 |
+| Codex | 功能差距迭代 | 用户提出改进范围和轻量要求，AI 协助实现、兼容迁移及测试。 |
 | Codex | 参赛材料 | AI 整理 README、架构对照与录屏，参赛团队核对署名与提交资料。 |
 
 详见 [AI 协作日志](docs/ai-log.md)。

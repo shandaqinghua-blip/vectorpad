@@ -3,6 +3,10 @@ import type { Vec2 } from './types';
 
 export type Port = { point: Vec2; outward: Vec2; bounds: Box };
 
+function distanceToMidpoint(box: Box, start: Vec2, end: Vec2) {
+  return Math.abs(box.x + box.width / 2 - (start.x + end.x) / 2) + Math.abs(box.y + box.height / 2 - (start.y + end.y) / 2);
+}
+
 const spacing = 18;
 const epsilon = 1e-7;
 
@@ -50,28 +54,55 @@ function clearanceBetween(source: Port, target: Port) {
   return gap > epsilon ? Math.min(spacing, gap / 3) : spacing;
 }
 
-export function orthogonalRoute(source: Port, target: Port): Vec2[] {
+export function orthogonalRoute(source: Port, target: Port, obstacles: Box[] = [], waypoints?: Vec2[]): Vec2[] {
   const clearance = clearanceBetween(source, target);
   const start = exit(source, clearance), end = exit(target, clearance);
-  const boxes = [source.bounds, target.bounds];
-  const xChannels = [start.x, end.x, (start.x + end.x) / 2,
-    Math.min(...boxes.map((box) => box.x)) - spacing,
-    Math.max(...boxes.map((box) => box.x + box.width)) + spacing];
-  const yChannels = [start.y, end.y, (start.y + end.y) / 2,
-    Math.min(...boxes.map((box) => box.y)) - spacing,
-    Math.max(...boxes.map((box) => box.y + box.height)) + spacing];
+  // 限制产生候选走廊的障碍数，画布越大也不会创建一整张网格。
+  const boxes = [source.bounds, target.bounds, ...obstacles];
+  // 对齐的连接通常是一条直线。先验证这条最短路径，只有受到阻挡才构造绕行候选。
+  if (!waypoints?.length && (start.x === end.x || start.y === end.y)
+    && dot(start, end, source.outward) >= 0 && dot(end, start, target.outward) >= 0
+    && !boxes.some((box) => crosses(start, end, box))) {
+    return compact([source.point, start, end, target.point]);
+  }
+  const nearest = obstacles.length > 12 ? [...obstacles].sort((a, b) => distanceToMidpoint(a, start, end) - distanceToMidpoint(b, start, end)).slice(0, 12) : obstacles;
+  const xEdges = nearest.flatMap(({ x, width }) => [x - spacing, x + width + spacing]);
+  const yEdges = nearest.flatMap(({ y, height }) => [y - spacing, y + height + spacing]);
+  const xLimits = boxes.reduce(([low, high], box) => [Math.min(low, box.x), Math.max(high, box.x + box.width)], [start.x, end.x].sort((a, b) => a - b));
+  const yLimits = boxes.reduce(([low, high], box) => [Math.min(low, box.y), Math.max(high, box.y + box.height)], [start.y, end.y].sort((a, b) => a - b));
+  const xChannels = [start.x, end.x, (start.x + end.x) / 2, xLimits[0] - spacing, xLimits[1] + spacing, ...xEdges];
+  const yChannels = [start.y, end.y, (start.y + end.y) / 2, yLimits[0] - spacing, yLimits[1] + spacing, ...yEdges];
+  if (waypoints?.length) {
+    const manual = [start];
+    for (const b of [...waypoints, end]) {
+      const a = manual.at(-1)!;
+      const horizontal = { x: b.x, y: a.y }, vertical = { x: a.x, y: b.y };
+      const collisions = (turn: Vec2) => boxes.filter((box) => crosses(a, turn, box) || crosses(turn, b, box)).length;
+      manual.push(collisions(horizontal) <= collisions(vertical) ? horizontal : vertical, b);
+    }
+    return compact([source.point, ...manual, target.point]);
+  }
   const candidates = [
     ...xChannels.map((x) => compact([start, { x, y: start.y }, { x, y: end.y }, end])),
     ...yChannels.map((y) => compact([start, { x: start.x, y }, { x: end.x, y }, end])),
   ];
 
+  // 两端朝向相同且隔着障碍时，四段路径可以先沿侧边绕开再回到终点。
+  if (nearest.length) {
+    for (const y of [yLimits[0] - spacing, yLimits[1] + spacing]) {
+      for (const x of [xLimits[0] - spacing, xLimits[1] + spacing]) {
+        candidates.push(compact([start, { x, y: start.y }, { x, y }, { x: end.x, y }, end]));
+        candidates.push(compact([start, { x: start.x, y }, { x, y }, { x, y: end.y }, end]));
+      }
+    }
+  }
   let best = candidates[0];
   let bestCrossings = Infinity, bestReversals = Infinity, bestLength = Infinity;
   for (const points of candidates) {
     let intersections = 0, length = 0;
     for (let index = 1; index < points.length; index++) {
       const a = points[index - 1], b = points[index];
-      intersections += boxes.filter((box) => crosses(a, b, box)).length;
+      for (const box of boxes) if (crosses(a, b, box)) intersections++;
       length += Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
     }
     const reversals = points.length < 2 ? 0 : Number(dot(start, points[1], source.outward) < -epsilon)

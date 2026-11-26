@@ -1,16 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { CanvasStage } from './components/CanvasStage';
-import { ExportDialog } from './components/ExportDialog';
 import { Icon } from './components/Icon';
 import { Inspector } from './components/Inspector';
+import { PageStrip } from './components/PageStrip';
+import { ShapeLibrary } from './components/ShapeLibrary';
 import { NewDocument } from './components/NewDocument';
-import { deleteObjects, updateObjects, visibleObjects } from './core/doc';
+import { addObjects, deleteObjects, updateObjects, visibleObjects } from './core/doc';
 import { isConnector } from './core/connectors';
-import type { Doc } from './core/types';
+import { editableLayer } from './core/layers';
+import type { Doc, ShapeVariant } from './core/types';
 import { loadDraft, saveDraft } from './io/autosave';
-import { download, parseProject, serializeProject } from './io/projectFile';
+import { download, MAX_PROJECT_BYTES, parseProject, serializeProject } from './io/projectFile';
 import { useEditor } from './store/editorStore';
-import { TOOLS } from './tools/drawTool';
+import { SHAPE_NAMES, TOOLS } from './tools/drawTool';
 
 function saveFile() {
   const { doc, setStatus } = useEditor.getState();
@@ -23,7 +25,9 @@ function removeSelection() {
   change('删除对象', (doc) => deleteObjects(doc, selection), []);
 }
 
-type Dialog = 'new' | 'export' | null;
+const ExportDialog = lazy(() => import('./components/ExportDialog').then(({ ExportDialog }) => ({ default: ExportDialog })));
+const ShareDialog = lazy(() => import('./components/ShareDialog'));
+type Dialog = 'new' | 'export' | 'share' | null;
 
 export function App() {
   const doc = useEditor((state) => state.doc);
@@ -33,7 +37,10 @@ export function App() {
   const clipboard = useEditor((state) => state.clipboard.length);
   const status = useEditor((state) => state.status);
   const fileInput = useRef<HTMLInputElement>(null);
+  const assetInput = useRef<HTMLInputElement>(null);
+  const [variant, setVariant] = useState<ShapeVariant>();
   const pendingWrites = useRef(Promise.resolve());
+  const draftPolicy = useRef(true);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [grid, setGrid] = useState(true);
   const [snapping, setSnapping] = useState(true);
@@ -45,7 +52,7 @@ export function App() {
   useEffect(() => {
     let active = true;
     void loadDraft().then((saved) => {
-      if (!active) return;
+      if (!active || !draftPolicy.current) return;
       if (saved && (Object.keys(saved.objects).length > 0 || saved.layers.length > 1 || saved.updatedAt !== saved.createdAt)) {
         setDraft(saved);
         setSaveStatus('发现本地草稿');
@@ -95,7 +102,7 @@ export function App() {
         const dy = key === 'arrowup' ? -distance : key === 'arrowdown' ? distance : 0;
         state.change('微调位置', (previous) => updateObjects(previous, state.selection, (object) => isConnector(object) ? object :
           { ...object, transform: { ...object.transform, x: object.transform.x + dx, y: object.transform.y + dy } }));
-      } else if (keys.has(key)) state.setTool(keys.get(key)!);
+      } else if (keys.has(key)) { setVariant(undefined); state.setTool(keys.get(key)!); }
     }
     window.addEventListener('keydown', keyboard);
     return () => window.removeEventListener('keydown', keyboard);
@@ -103,12 +110,29 @@ export function App() {
 
   async function openFile(file: File) {
     try {
-      if (file.size > 32 * 1024 * 1024) throw new Error('文件超过 32 MB，无法打开。');
-      useEditor.getState().replace(parseProject(await file.text()), `已打开 ${file.name}`);
+      if (file.size > MAX_PROJECT_BYTES) throw new Error('文件超过 32 MB，无法打开。');
+      const opened = parseProject(await file.text());
+      draftPolicy.current = false;
+      useEditor.getState().replace(opened, `已打开 ${file.name}`);
       setError(''); setDraft(null); setDraftReady(true);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : '无法打开文件。');
     }
+  }
+
+  async function importFile(file: File) {
+    try {
+      const before = useEditor.getState();
+      if (!editableLayer(before.doc, before.activeLayerId)) throw new Error('请先选择可编辑图层。');
+      const { importAsset } = await import('./io/importAsset');
+      const { objects, warning } = await importAsset(file, before.doc, before.activeLayerId);
+      const now = useEditor.getState();
+      if (now.doc.id !== before.doc.id || now.doc.page?.current.id !== before.doc.page?.current.id
+        || !editableLayer(now.doc, before.activeLayerId)) throw new Error('导入期间画布已切换，请重试。');
+      now.setTool('select');
+      now.change(`导入 ${objects.length} 个对象`, (doc) => addObjects(doc, objects), objects.map(({ id }) => id));
+      setError(warning ?? '');
+    } catch (failure) { setError(failure instanceof Error ? failure.message : '无法导入素材。'); }
   }
 
   function decideDraft(restore: boolean) {
@@ -131,6 +155,8 @@ export function App() {
         <span className="divider" />
         <button aria-label="撤销" title="撤销（Ctrl+Z）" disabled={!history.undo.length} onClick={() => editor.travel('undo')}><Icon name="undo" /></button>
         <button aria-label="重做" title="重做（Ctrl+Shift+Z）" disabled={!history.redo.length} onClick={() => editor.travel('redo')}><Icon name="redo" /></button>
+        <button aria-label="导入素材" title="导入 PNG、JPEG、WebP 或 SVG" onClick={() => assetInput.current?.click()}><Icon name="image" /><span>导入</span></button>
+        <button aria-label="分享与协作" title="分享与协作" onClick={() => setDialog('share')}>分享</button>
         <button className="primary" aria-label="导出" onClick={() => setDialog('export')} title="导出（Ctrl+E）"><Icon name="export" /><span>导出</span></button>
       </div>
     </header>
@@ -139,30 +165,41 @@ export function App() {
       event.currentTarget.value = '';
       if (file) void openFile(file);
     }} />
+    <input ref={assetInput} type="file" hidden accept=".png,.jpg,.jpeg,.webp,.svg" onChange={(event) => {
+      const file = event.currentTarget.files?.[0];
+      event.currentTarget.value = '';
+      if (file) void importFile(file);
+    }} />
     <div className="workspace">
       <nav className="toolbar" aria-label="绘图工具">
-        {TOOLS.map(([id, label, key]) => <button type="button" className="tool" key={id} aria-label={label} title={`${label}（${key}）`} aria-pressed={tool === id} onClick={() => editor.setTool(id)}><Icon name={id} /><span>{label}</span></button>)}
+        {TOOLS.map(([id, label, key]) => <button type="button" className="tool" key={id} aria-label={label} title={`${label}（${key}）`} aria-pressed={tool === id && !(id === 'rect' && variant)} onClick={() => { setVariant(undefined); editor.setTool(id); }}><Icon name={id} /><span>{label}</span></button>)}
+        <ShapeLibrary choose={(choice) => { setVariant(choice); editor.setTool('rect'); }} />
         <span className="tool-divider" />
         <button className="tool" aria-label="网格" aria-pressed={grid} title="显示网格" onClick={() => setGrid(!grid)}><Icon name="grid" /><span>网格</span></button>
         <button className="tool" aria-label="吸附" aria-pressed={snapping} title="对象、画布和网格吸附（Alt 临时关闭）" onClick={() => setSnapping(!snapping)}><Icon name="snap" /><span>吸附</span></button>
       </nav>
       <div className="center">
         <div className="canvas-header">
-          <span className="canvas-title">画布 <small>{doc.canvas.width} × {doc.canvas.height}</small></span>
+          <span className="canvas-title">{tool === 'rect' && variant ? SHAPE_NAMES[variant] : '画布'} <small>{doc.canvas.width} × {doc.canvas.height}</small></span>
           <div className="canvas-actions">
             <button aria-label="复制对象" title="复制（Ctrl+C）" disabled={!selected} onClick={editor.copy}><Icon name="copy" size={17} /></button>
             <button aria-label="粘贴对象" title="粘贴（Ctrl+V）" disabled={!clipboard} onClick={() => editor.paste()}><Icon name="paste" size={17} /></button>
             <button aria-label="删除对象" title="删除（Delete）" disabled={!selected} onClick={removeSelection}><Icon name="trash" size={17} /></button>
           </div>
         </div>
+        <PageStrip />
+        {tool === 'pen' && <div className="canvas-hint">点击添加节点，Enter 结束，点首节点可闭合，Esc 取消。</div>}
         {draft && <div className="notice" role="status"><span>恢复「{draft.name}」的草稿？ <small>{new Date(draft.updatedAt).toLocaleString('zh-CN')}</small></span><button onClick={() => decideDraft(true)}>恢复</button><button onClick={() => decideDraft(false)}>放弃</button></div>}
         {error && <div className="notice error" role="alert"><span>{error}</span><button onClick={() => setError('')}>关闭</button></div>}
-        <CanvasStage showGrid={grid} snapping={snapping} />
+        <CanvasStage key={doc.page?.current.id ?? doc.id} showGrid={grid} snapping={snapping} variant={variant} />
       </div>
       <Inspector />
     </div>
     <footer className="statusbar"><span>{toolName} · {selected} 个选中</span><span aria-live="polite">{status}</span><span aria-live="polite">{saveStatus}</span></footer>
-    {dialog === 'new' && <NewDocument close={() => setDialog(null)} />}
-    {dialog === 'export' && <ExportDialog close={() => setDialog(null)} />}
+    {dialog === 'new' && <NewDocument close={() => setDialog(null)} onCreate={() => { draftPolicy.current = false; setDraft(null); setDraftReady(true); }} />}
+    <Suspense fallback={null}>
+      {dialog === 'export' && <ExportDialog close={() => setDialog(null)} />}
+      {dialog === 'share' && <ShareDialog close={() => setDialog(null)} />}
+    </Suspense>
   </main>;
 }

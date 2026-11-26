@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.12.0" },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -13,9 +15,11 @@
   },
   "dependencies": {
     "konva": "10.9.1",
+    "polygon-clipping": "0.15.7",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-konva": "19.3.2",
+    "svgpath": "2.6.0",
     "zustand": "5.1.0"
   },
   "devDependencies": {

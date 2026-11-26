@@ -6,12 +6,12 @@ import { toggleGroupSelection } from '../core/groups';
 import { editableLayer } from '../core/layers';
 import { boxBetween, fitCamera, intersects, screenToWorld, zoomAt } from '../core/geometry';
 import type { Box, Camera } from '../core/geometry';
-import type { TextObject, Transform, Vec2 } from '../core/types';
+import type { PathObject, ShapeVariant, TextObject, Transform, Vec2 } from '../core/types';
 import { useEditor } from '../store/editorStore';
-import { extendDraft, makeShape, startDraft } from '../tools/drawTool';
+import { extendDraft, makeShape, makePath, startDraft } from '../tools/drawTool';
 import type { Draft } from '../tools/drawTool';
 import { Grid } from './Grid';
-import { Group, Layer, Rect, Stage, Transformer } from './konva';
+import { Circle, Group, Layer, Line, Rect, Stage, Transformer } from './konva';
 import { ObjectNode } from './ObjectNode';
 import { TextOverlay } from './TextOverlay';
 import { AlignmentGuides } from './AlignmentGuides';
@@ -19,6 +19,7 @@ import { useCanvasSnapping } from './useCanvasSnapping';
 import { CanvasObjects } from './CanvasObjects';
 import { ConnectorPreview } from './ConnectorPreview';
 import { ConnectorHandles } from './ConnectorHandles';
+import { PathHandles } from './PathHandles';
 import { CanvasNavigation } from './CanvasNavigation';
 import { useConnectorTool } from './useConnectorTool';
 import { readNodeTransform, useLiveConnections } from './useLiveConnections';
@@ -29,7 +30,7 @@ type Pointer = Konva.KonvaEventObject<PointerEvent>;
 type TextEdit = { at: Vec2; layerId: string; object?: TextObject };
 const rotationSteps = Array.from({ length: 24 }, (_, index) => index * 15);
 
-export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snapping: boolean }) {
+export function CanvasStage({ showGrid, snapping, variant }: { showGrid: boolean; snapping: boolean; variant?: ShapeVariant }) {
   const doc = useEditor((state) => state.doc);
   const tool = useEditor((state) => state.tool);
   const selection = useEditor((state) => state.selection);
@@ -44,6 +45,7 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
   const space = useRef(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, zoom: 1 });
+  const [pen, setPen] = useState<Vec2[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [box, setBox] = useState<Box | null>(null);
   const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
@@ -52,6 +54,7 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
   const snap = useCanvasSnapping(camera, showGrid, snapping);
   const connect = useConnectorTool(tool === 'connector', doc.id, camera.zoom);
   const linked = useLiveConnections(doc, nodes);
+  const path = tool === 'nodes' && selection.length === 1 && doc.objects[selection[0]]?.type === 'path' ? doc.objects[selection[0]] as PathObject : null;
   const movable = selection.filter((id) => !isConnector(doc.objects[id]));
   const { width, height, background } = doc.canvas;
 
@@ -64,6 +67,7 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
     return () => observer.disconnect();
   }, []);
 
+  useLayoutEffect(() => { if (tool !== 'pen') setPen([]); }, [tool]);
   useLayoutEffect(() => {
     setCamera(fitCamera(size, { width, height }));
     setTextEdit(null);
@@ -117,6 +121,27 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
     return event.target.findAncestor('.drawing-object', true)?.getAttr('objectId') as string | undefined;
   }
 
+  function finishPen(closed: boolean) {
+    const state = useEditor.getState();
+    if (pen.length >= (closed ? 3 : 2) && editableLayer(state.doc, activeLayerId)) {
+      const object = makePath([{ nodes: pen, closed }], activeLayerId, closed ? style : { ...style, fill: null });
+      state.change('绘制路径', (doc) => addObjects(doc, [object]), [object.id]);
+      state.setTool('nodes');
+    }
+    setPen([]);
+  }
+
+  useLayoutEffect(() => {
+    if (tool !== 'pen') return;
+    function key(event: KeyboardEvent) {
+      if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, dialog, [contenteditable=true]')) return;
+      if (event.key === 'Escape') setPen([]);
+      if (event.key === 'Enter' && pen.length) { event.preventDefault(); finishPen(false); }
+    }
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [tool, pen, activeLayerId, style]);
+
   function onDown(event: Pointer) {
     if (event.evt.button !== 0 && event.evt.button !== 1) return;
     const at = event.target.getStage()?.getPointerPosition();
@@ -127,7 +152,7 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
       event.target.findAncestor('.drawing-object', true)?.stopDrag();
       gesture.current = { kind: 'pan', at, camera };
       setPanning(true);
-    } else if (tool === 'select') {
+    } else if (tool === 'select' || tool === 'nodes') {
       if (event.target.findAncestor('Transformer', true)) return;
       const id = objectAt(event);
       if (id && canSelect(doc, id)) {
@@ -140,6 +165,13 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
       if (!event.evt.shiftKey) useEditor.getState().setSelection([]);
       gesture.current = { kind: 'box', at: point, additive: event.evt.shiftKey };
     } else if (point.x >= 0 && point.y >= 0 && point.x <= width && point.y <= height) {
+      if (tool === 'pen') {
+        if (!editableLayer(doc, activeLayerId)) { useEditor.getState().setStatus('请先选择可编辑图层'); return; }
+        const first = pen[0], last = pen.at(-1);
+        if (first && pen.length > 2 && Math.hypot(first.x - point.x, first.y - point.y) * camera.zoom < 10) finishPen(true);
+        else if (pen.length < 300 && (!last || Math.hypot(last.x - point.x, last.y - point.y) * camera.zoom > 3)) setPen([...pen, point]);
+        return;
+      }
       if (tool === 'text') {
         // 阻止画板的默认聚焦抢走刚打开的输入框焦点。
         event.evt.preventDefault();
@@ -155,7 +187,7 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
         if (!editableLayer(doc, activeLayerId)) { useEditor.getState().setStatus('请先选择可编辑图层'); return; }
         snap.beginPoint();
         const start = tool === 'freehand' ? point : snap.point(point, event.evt);
-        gesture.current = { kind: 'draw', draft: startDraft(tool, start), layerId: activeLayerId };
+        gesture.current = { kind: 'draw', draft: startDraft(tool, start, tool === 'rect' ? variant : undefined), layerId: activeLayerId };
       }
     }
     if ((gesture.current || tool === 'connector') && event.evt.target instanceof Element) {
@@ -269,12 +301,19 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
               borderStroke="#2563EB" anchorStroke="#2563EB" anchorFill="#FFFFFF" borderStrokeWidth={1}
               boundBoxFunc={(oldBox, newBox) => newBox.width < 3 || newBox.height < 3 ? oldBox : newBox}
             />
+            {path && <PathHandles object={path} zoom={camera.zoom} />}
             {tool === 'select' && selection.length === 1 && !connect.preview.editingId && <ConnectorHandles
               object={doc.objects[selection[0]]} objects={linked.endpoints} zoom={camera.zoom} onGrab={connect.edit} />}
           </Group>
         </Layer>
         <Layer listening={false}>
           <Group {...worldProps} clip={{ x: 0, y: 0, width, height }}>
+            {tool === 'pen' && pen.length > 0 && <>
+              <Line points={[...pen, ...(coordinates ? [coordinates] : [])].flatMap(({ x, y }) => [x, y])}
+                stroke="#2563EB" strokeWidth={1.5 / camera.zoom} />
+              {pen.map((point, index) => <Circle key={index} {...point} radius={(index === 0 ? 5 : 3) / camera.zoom}
+                fill="#FFFFFF" stroke="#2563EB" strokeWidth={1.5 / camera.zoom} />)}
+            </>}
             {pendingShape && <ObjectNode object={pendingShape} preview />}
             {box && <Rect {...box} fill="#2563EB22" stroke="#2563EB" strokeWidth={1 / camera.zoom} />}
             <AlignmentGuides guides={snap.guides} width={width} height={height} zoom={camera.zoom} />

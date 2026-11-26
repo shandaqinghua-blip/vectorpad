@@ -12,6 +12,8 @@ const icons = {
   up: 'M12 20V4m-5 5 5-5 5 5', down: 'M12 4v16m-5-5 5 5 5-5', snap: 'M5 5v9a7 7 0 0 0 14 0V5h-4v9a3 3 0 0 1-6 0V5zm0 4h4m6 0h4',
   layers: 'M12 3l9 5-9 5-9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5', brand: 'M5 5h6v6H5zM13 13h6v6h-6zM11 8h6v5M7 11v6h6',
   connector: 'M3 14h5v5H3zm13-9h5v5h-5zM8 16h4a3 3 0 0 0 3-3V9',
+  pen: 'M5 18l2-5L17 3l4 4L11 17l-6 2zm2-5 4 4m3-11 4 4', nodes: 'M4 17c4 0 9-10 16-10M3 16h3v3H3zm15-10h3v3h-3z',
+  path: 'M4 16c3 0 5-10 10-10 4 0 4 7 6 7', image: 'M3 4h18v16H3zM4 17l6-6 4 4 3-3 3 3',
   group: 'M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5m4-9h6v6H7zm6 6h4v4h-4z',
 } as const;
 
