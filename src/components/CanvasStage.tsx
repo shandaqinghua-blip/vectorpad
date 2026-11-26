@@ -18,6 +18,8 @@ import { AlignmentGuides } from './AlignmentGuides';
 import { useCanvasSnapping } from './useCanvasSnapping';
 import { CanvasObjects } from './CanvasObjects';
 import { ConnectorPreview } from './ConnectorPreview';
+import { ConnectorHandles } from './ConnectorHandles';
+import { CanvasNavigation } from './CanvasNavigation';
 import { useConnectorTool } from './useConnectorTool';
 import { readNodeTransform, useLiveConnections } from './useLiveConnections';
 
@@ -52,7 +54,6 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
   const linked = useLiveConnections(doc, nodes);
   const movable = selection.filter((id) => !isConnector(doc.objects[id]));
   const { width, height, background } = doc.canvas;
-  const viewCenter = { x: size.width / 2, y: size.height / 2 };
 
   useLayoutEffect(() => {
     const element = viewport.current!;
@@ -91,7 +92,7 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
       if (event.code === 'Space') space.current = false;
       if (event.key === 'Shift') transformer.current?.rotationSnaps([]);
     }
-    function blur() { space.current = false; transformer.current?.rotationSnaps([]); cancelGesture(); }
+    function blur() { space.current = false; transformer.current?.rotationSnaps([]); cancelGesture(); connect.cancel(); }
     window.addEventListener('keydown', keyDown);
     window.addEventListener('keyup', keyUp);
     window.addEventListener('blur', blur);
@@ -176,13 +177,13 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
       setDraft(current.draft);
     } else if (current?.kind === 'box') {
       setBox(boxBetween(current.at, point));
-    } else if (tool === 'connector') connect.move(point);
+    } else if (tool === 'connector' || connect.editing()) connect.move(point);
   }
 
   function onUp(event: Pointer) {
     const current = gesture.current;
     const at = event.target.getStage()?.getPointerPosition();
-    if (!current && at && tool === 'connector') connect.up(screenToWorld(at, camera));
+    if (!current && at && (tool === 'connector' || connect.editing())) connect.up(screenToWorld(at, camera));
     if (current && at) {
       const point = screenToWorld(at, camera);
       const state = useEditor.getState();
@@ -257,7 +258,7 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
         </Layer>
         <Layer onDragMove={linked.capture}>
           <Group {...worldProps}>
-            <CanvasObjects doc={doc} endpoints={linked.endpoints} selecting={tool === 'select'} selection={selection} world={world}
+            <CanvasObjects doc={doc} endpoints={linked.endpoints} selecting={tool === 'select'} selection={selection} world={world} editingConnector={connect.preview.editingId}
               register={register} onDragStart={dragStart} onDragEnd={dragEnd} dragPosition={snap.dragPosition} />
             <Transformer ref={transformer} onTransformStart={() => snap.beginPoint(selection)} onTransform={linked.capture}
               onTransformEnd={() => { snap.endPoint(); commitTransform(movable, '变换对象'); linked.clear(); }}
@@ -268,6 +269,8 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
               borderStroke="#2563EB" anchorStroke="#2563EB" anchorFill="#FFFFFF" borderStrokeWidth={1}
               boundBoxFunc={(oldBox, newBox) => newBox.width < 3 || newBox.height < 3 ? oldBox : newBox}
             />
+            {tool === 'select' && selection.length === 1 && !connect.preview.editingId && <ConnectorHandles
+              object={doc.objects[selection[0]]} objects={linked.endpoints} zoom={camera.zoom} onGrab={connect.edit} />}
           </Group>
         </Layer>
         <Layer listening={false}>
@@ -275,18 +278,12 @@ export function CanvasStage({ showGrid, snapping }: { showGrid: boolean; snappin
             {pendingShape && <ObjectNode object={pendingShape} preview />}
             {box && <Rect {...box} fill="#2563EB22" stroke="#2563EB" strokeWidth={1 / camera.zoom} />}
             <AlignmentGuides guides={snap.guides} width={width} height={height} zoom={camera.zoom} />
-            {tool === 'connector' && <ConnectorPreview preview={connect.preview} zoom={camera.zoom} />}
+            {(tool === 'connector' || connect.preview.editingId) && <ConnectorPreview preview={connect.preview} zoom={camera.zoom} />}
           </Group>
         </Layer>
       </Stage>
       {textEdit && <TextOverlay edit={textEdit} camera={camera} view={size} onClose={() => setTextEdit(null)} />}
     </div>
-    <div className="canvas-controls" aria-label="画布缩放">
-      <button aria-label="缩小" onClick={() => setCamera((current) => zoomAt(current, viewCenter, current.zoom / 1.25))}>−</button>
-      <button className="zoom-label" title="100% 原始大小" onClick={() => setCamera(fitCamera(size, { width, height }, true))}>{Math.round(camera.zoom * 100)}%</button>
-      <button aria-label="放大" onClick={() => setCamera((current) => zoomAt(current, viewCenter, current.zoom * 1.25))}>+</button>
-      <button className="fit-button" onClick={() => setCamera(fitCamera(size, { width, height }))}>适应画布</button>
-    </div>
-    <span className="coordinates">{coordinates ? `X ${Math.round(coordinates.x)}　Y ${Math.round(coordinates.y)}` : 'X —　Y —'}</span>
+    <CanvasNavigation camera={camera} size={size} canvas={doc.canvas} coordinates={coordinates} setCamera={setCamera} />
   </section>;
 }

@@ -1,5 +1,5 @@
 import { canSelect, updateObjects, reorderObjects } from '../core/doc';
-import { detachConnector, isConnector } from '../core/connectors';
+import { isConnector } from '../core/connectors';
 import { toggleGroupSelection } from '../core/groups';
 import { FONT_FAMILIES } from '../core/types';
 import type { ObjectStyle, TextFormat } from '../core/types';
@@ -7,6 +7,7 @@ import { useEditor } from '../store/editorStore';
 import { Icon } from './Icon';
 import { LayerPanel } from './LayerPanel';
 import { ArrangePanel } from './ArrangePanel';
+import { ConnectorFields } from './ConnectorFields';
 
 const colors = ['#172545', '#111827', '#64748B', '#FFFFFF', '#2563EB', '#DBEAFE', '#0E7490', '#10B981', '#F59E0B', '#EF4444', '#C026D3', '#7C3AED'];
 const dashChoices = [{ name: '实线', value: null }, { name: '点线', value: [1, 4] }, { name: '短划线', value: [8, 5] }];
@@ -67,10 +68,7 @@ export function Inspector() {
       }} /></label>
       <div className="palette" aria-label="预设颜色">{colors.map((color) => <button type="button" key={color} aria-label={`使用颜色 ${color}`} title={color}
         className="swatch" style={{ background: color }} onClick={() => applyStyle(canFill ? { fill: color } : { stroke: color })} />)}</div>
-      {ids.length === 1 && displayed && isConnector(displayed) && <div className="object-actions"><button type="button" onClick={() => {
-        useEditor.getState().change('解除连接', (previous) => updateObjects(previous, ids, (object) =>
-          isConnector(object) ? detachConnector(object, previous.objects) : object));
-      }}>转为普通箭头</button></div>}
+      {ids.length === 1 && displayed && isConnector(displayed) && <ConnectorFields object={displayed} />}
     </section>
     {selectedText && <section className="panel-section">
       <h3>排版</h3>

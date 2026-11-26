@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import type { ComponentProps, RefObject } from 'react';
 import type Konva from 'konva';
 import { isConnector, resolveConnector } from '../core/connectors';
@@ -11,18 +12,22 @@ type Props = Pick<ComponentProps<typeof ObjectNode>, 'register' | 'onDragStart' 
   endpoints: Doc['objects'];
   selecting: boolean;
   selection: string[];
+  editingConnector?: string;
   world: RefObject<Konva.Group | null>;
 };
 
-export function CanvasObjects({ doc, endpoints, selecting, selection, world, ...dragProps }: Props) {
+export function CanvasObjects({ doc, endpoints, selecting, selection, editingConnector, world, ...dragProps }: Props) {
   const { width, height } = doc.canvas;
+  // 指针移动和选择变化时复用路径，节点或文档几何变化时才重新算线。
+  const connections = useMemo(() => new Map(Object.values(doc.objects).filter(isConnector)
+    .map((object) => [object.id, resolveConnector(object, endpoints)])), [doc.objects, endpoints]);
   return <Group ref={world} clip={{ x: 0, y: 0, width, height }}>
     {doc.layers.filter((layer) => layer.visible).map((layer) => <Group key={layer.id} opacity={layer.opacity} listening={!layer.locked}>
-      {doc.zOrder[layer.id].map((id) => doc.objects[id]).filter((object) => object.visible).map((object) => {
-        const connected = isConnector(object);
-        return <ObjectNode key={object.id} object={connected ? resolveConnector(object, endpoints) : object}
-          highlighted={selecting && connected && selection.includes(object.id)}
-          draggable={selecting && !connected && canSelect(doc, object.id)} {...dragProps} />;
+      {doc.zOrder[layer.id].filter((id) => id !== editingConnector).map((id) => doc.objects[id]).filter((object) => object.visible).map((object) => {
+        const connection = connections.get(object.id);
+        return <ObjectNode key={object.id} object={connection ?? object}
+          highlighted={selecting && !!connection && selection.includes(object.id)}
+          draggable={selecting && !connection && canSelect(doc, object.id)} {...dragProps} />;
       })}
     </Group>)}
   </Group>;
