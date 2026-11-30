@@ -1,17 +1,20 @@
-import { canSelect, updateObjects, reorderObjects } from '../core/doc';
+import { lazy, Suspense, useState } from 'react';
+import { updateObjects } from '../core/doc';
 import { isConnector } from '../core/connectors';
-import { toggleGroupSelection } from '../core/groups';
 import { FONT_FAMILIES } from '../core/types';
 import type { ObjectStyle, TextFormat } from '../core/types';
 import { useEditor } from '../store/editorStore';
 import { Icon } from './Icon';
+import { GeometryPanel } from './GeometryPanel';
+import { ObjectOutline, objectTitle } from './ObjectOutline';
+import { CanvasSettings } from './CanvasSettings';
 import { LayerPanel } from './LayerPanel';
 import { ArrangePanel } from './ArrangePanel';
 import { ConnectorFields } from './ConnectorFields';
 import { LayoutActions } from './LayoutActions';
 import { PathActions } from './PathActions';
 
-const colors = ['#172545', '#111827', '#64748B', '#FFFFFF', '#2563EB', '#DBEAFE', '#0E7490', '#10B981', '#F59E0B', '#EF4444', '#C026D3', '#7C3AED'];
+const colors = ['#212722', '#68736C', '#B0B8B1', '#FFFFFF', '#255E4C', '#E0EEE6', '#3764A0', '#E4EDF7', '#B36034', '#F6E8D8', '#8C4770', '#EEE3E9'];
 const dashChoices = [{ name: '实线', value: null }, { name: '点线', value: [1, 4] }, { name: '短划线', value: [8, 5] }];
 
 function ColorField({ name, color, fallback, onChange }: { name: string; color: string | null; fallback: string; onChange: (color: string) => void }) {
@@ -26,15 +29,17 @@ function ColorField({ name, color, fallback, onChange }: { name: string; color: 
   </div>;
 }
 
-export function Inspector() {
+function Properties() {
   const doc = useEditor((state) => state.doc);
   const ids = useEditor((state) => state.selection);
   const defaultStyle = useEditor((state) => state.defaultStyle);
+  const appearance = useEditor((state) => state.appearance);
   const displayed = ids.length ? doc.objects[ids[0]] : null;
   const style = displayed?.style ?? defaultStyle;
+  const single = ids.length === 1 ? displayed : null;
   const selectedText = displayed?.type === 'text' ? displayed : null;
   const labelTarget = ids.length === 1 && displayed && (displayed.type === 'rect' || displayed.type === 'ellipse' || displayed.type === 'arrow') ? displayed : null;
-  const canFill = displayed?.type !== 'line' && displayed?.type !== 'arrow' && displayed?.type !== 'freehand';
+  const canFill = displayed?.type !== 'line' && displayed?.type !== 'arrow' && displayed?.type !== 'freehand' && displayed?.type !== 'image';
 
   function applyStyle(patch: Partial<ObjectStyle>) {
     const editor = useEditor.getState();
@@ -46,18 +51,30 @@ export function Inspector() {
     useEditor.getState().change('更新文字格式', (previous) => updateObjects(previous, ids, (object) => object.type === 'text' ? { ...object, ...patch } : object));
   }
 
-  return <aside className="inspector" aria-label="属性面板">
-    <div className="inspector-header"><h2>属性</h2><span>{ids.length ? `${ids.length} 个选中` : '新建样式'}</span></div>
-    <section className="panel-section">
-      <h3>{selectedText ? '文字颜色' : '外观'}</h3>
+  const bitmap = displayed?.type === 'image';
+  return <>
+    {displayed ? <div className="inspector-header">
+      <Icon name={isConnector(displayed) ? 'connector' : displayed.type} size={16} />
+      <h2 title={single ? objectTitle(single) : undefined}>{single ? objectTitle(single) : `${ids.length} 个对象`}</h2>
+    </div> : <CanvasSettings />}
+    {single && !isConnector(single) && <GeometryPanel key={single.id} object={single} />}
+    <section className="panel-section appearance-panel">
+      <div className="section-heading"><h3>{selectedText ? '文字颜色' : displayed ? '外观' : '新建对象样式'}</h3>
+        {displayed && <div className="inline-actions">
+          <button className="icon-button" type="button" aria-label="复制样式" title="复制样式（Ctrl+Alt+C）" disabled={!single}
+            onClick={useEditor.getState().copyAppearance}><Icon name="copy" size={15} /></button>
+          <button className="icon-button" type="button" aria-label="粘贴样式" title="粘贴样式（Ctrl+Alt+V）" disabled={!appearance}
+            onClick={useEditor.getState().pasteAppearance}><Icon name="swatch" size={15} /></button>
+        </div>}
+      </div>
       {canFill && <div className="field-row">
-        <label className="check-label"><input type="checkbox" checked={style.fill !== null} onChange={(event) => applyStyle({ fill: event.target.checked ? (selectedText ? '#172545' : '#DBEAFE') : null })} />{selectedText ? '文字' : '填充'}</label>
-        <ColorField name={selectedText ? '文字颜色' : '填充颜色'} color={style.fill} fallback="#DBEAFE" onChange={(color) => applyStyle({ fill: color })} />
+        <label className="check-label"><input type="checkbox" checked={style.fill !== null} onChange={(event) => applyStyle({ fill: event.target.checked ? (selectedText ? '#212722' : '#E0EEE6') : null })} />{selectedText ? '文字' : '填充'}</label>
+        <ColorField name={selectedText ? '文字颜色' : '填充颜色'} color={style.fill} fallback="#E0EEE6" onChange={(color) => applyStyle({ fill: color })} />
       </div>}
-      {!selectedText && <>
+      {!selectedText && !bitmap && <>
         <div className="field-row">
-          <label className="check-label"><input type="checkbox" checked={style.stroke !== null} onChange={(event) => applyStyle({ stroke: event.target.checked ? '#2563EB' : null })} />描边</label>
-          <ColorField name="描边颜色" color={style.stroke} fallback="#2563EB" onChange={(color) => applyStyle({ stroke: color })} />
+          <label className="check-label"><input type="checkbox" checked={style.stroke !== null} onChange={(event) => applyStyle({ stroke: event.target.checked ? '#255E4C' : null })} />描边</label>
+          <ColorField name="描边颜色" color={style.stroke} fallback="#255E4C" onChange={(color) => applyStyle({ stroke: color })} />
         </div>
         <label className="field-row"><span>线宽</span><input aria-label="线宽" type="number" min="0.5" max="20" step="0.5" value={style.strokeWidth} onChange={(event) => {
           const value = event.target.valueAsNumber; if (value >= 0.5 && value <= 20) applyStyle({ strokeWidth: value });
@@ -69,9 +86,9 @@ export function Inspector() {
       <label className="field-row"><span>不透明度</span><input aria-label="不透明度" type="number" min="0" max="100" value={Math.round(style.opacity * 100)} onChange={(event) => {
         const value = event.target.valueAsNumber; if (value >= 0 && value <= 100) applyStyle({ opacity: value / 100 });
       }} /></label>
-      <div className="palette" aria-label="预设颜色">{colors.map((color) => <button type="button" key={color} aria-label={`使用颜色 ${color}`} title={color}
-        className="swatch" style={{ background: color }} onClick={() => applyStyle(canFill ? { fill: color } : { stroke: color })} />)}</div>
-      {labelTarget && <label className="dialog-field">图形标签<input key={labelTarget.id + (labelTarget.label ?? '')}
+      {!bitmap && <div className="palette" aria-label="预设颜色">{colors.map((color) => <button type="button" key={color} aria-label={`使用颜色 ${color}`} title={color}
+        className="swatch" style={{ background: color }} onClick={() => applyStyle(canFill ? { fill: color } : { stroke: color })} />)}</div>}
+      {labelTarget && <label className="dialog-field object-label">图形标签<input key={labelTarget.id + (labelTarget.label ?? '')}
         defaultValue={labelTarget.label ?? ''} maxLength={500} placeholder="例如：是"
         onBlur={(event) => {
           const label = event.target.value.trim();
@@ -102,25 +119,24 @@ export function Inspector() {
     <ArrangePanel />
     <LayoutActions />
     <PathActions />
-    <LayerPanel />
-    <section className="panel-section object-panel">
-      <div className="section-heading"><h3>对象</h3><span>{Object.keys(doc.objects).length}</span></div>
-      {Object.keys(doc.objects).length === 0 && <p className="muted">画布还没有对象</p>}
-      <div className="object-list">
-        {[...doc.layers].reverse().flatMap((layer) => [...doc.zOrder[layer.id]].reverse()).map((id) => {
-          const object = doc.objects[id];
-          return <button key={id} aria-pressed={ids.includes(id)} disabled={!canSelect(doc, id)} className="object-row" onClick={(event) => {
-            const editor = useEditor.getState();
-            editor.setTool('select');
-            editor.setSelection(event.shiftKey ? toggleGroupSelection(doc, ids, id) : [id]);
-          }}><Icon name={isConnector(object) ? 'connector' : object.type} size={15} /><span>{object.type === 'text' ? object.text.split('\n')[0] || '文字' : object.label || object.name}</span>
-            {object.groupId && <span className="group-indicator" title="已编组"><Icon name="group" size={14} /></span>}</button>;
-        })}
-      </div>
-      {ids.length > 0 && <div className="object-actions">
-        <button onClick={() => useEditor.getState().change('对象置顶', (previous) => reorderObjects(previous, ids, 'front'))}>置顶</button>
-        <button onClick={() => useEditor.getState().change('对象置底', (previous) => reorderObjects(previous, ids, 'back'))}>置底</button>
-      </div>}
-    </section>
+  </>;
+}
+
+const ComponentLibrary = lazy(() => import('./ComponentLibrary'));
+const tabs = [['properties', '属性'], ['layers', '图层'], ['library', '组件']] as const;
+type Tab = typeof tabs[number][0];
+
+export function Inspector({ open }: { open: boolean }) {
+  const [tab, setTab] = useState<Tab>('properties');
+  return <aside className="inspector" id="editor-inspector" aria-label="属性面板" hidden={!open}>
+    <nav className="dock-tabs" aria-label="侧栏面板">
+      {tabs.map(([id, label]) => <button type="button" key={id} aria-pressed={tab === id}
+        onClick={() => setTab(id)}>{label}</button>)}
+    </nav>
+    <div className="dock-body" key={tab}>
+      {tab === 'properties' && <Properties />}
+      {tab === 'layers' && <><LayerPanel /><ObjectOutline /></>}
+      {tab === 'library' && <Suspense fallback={<p className="dock-loading">正在读取组件…</p>}><ComponentLibrary /></Suspense>}
+    </div>
   </aside>;
 }

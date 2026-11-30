@@ -47,8 +47,8 @@ function move(object: PathObject, contourIndex: number, index: number, handle: H
 
 export function PathHandles({ object, zoom }: { object: PathObject; zoom: number }) {
   function handle(at: Vec2, contour: number, index: number, key: Handle) {
-    return <Circle key={key} {...at} radius={(key === 'node' ? 4.5 : 3.5) / zoom} stroke="#2563EB" strokeWidth={1.5 / zoom}
-      fill={key === 'node' ? '#FFFFFF' : '#BADCFF'} draggable hitStrokeWidth={8 / zoom}
+    return <Circle key={key} {...at} radius={(key === 'node' ? 4.5 : 3.5) / zoom} stroke="#24634E" strokeWidth={1.5 / zoom}
+      fill={key === 'node' ? '#FFFFFF' : '#C9E6D7'} draggable hitStrokeWidth={8 / zoom}
       onPointerDown={(event) => { event.cancelBubble = true; }}
       onDblClick={(event) => { if (key === 'node') { event.cancelBubble = true; toggleCurve(object, contour, index); } }}
       onDragMove={(event) => { event.cancelBubble = true; }}
@@ -66,7 +66,7 @@ export function PathHandles({ object, zoom }: { object: PathObject; zoom: number
         if (!point) return null;
         const control = transformPoint(point, object.transform);
         return <Fragment key={key}><Line points={[position.x, position.y, control.x, control.y]}
-          stroke="#93C5FD" listening={false} strokeWidth={1 / zoom} />{handle(control, c, i, key)}</Fragment>;
+          stroke="#83B49F" listening={false} strokeWidth={1 / zoom} />{handle(control, c, i, key)}</Fragment>;
       })}
       {handle(position, c, i, 'node')}
     </Fragment>;

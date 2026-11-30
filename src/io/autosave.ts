@@ -14,25 +14,42 @@ function openDatabase() {
   return database;
 }
 
-export async function loadDraft(): Promise<Doc | null> {
+export async function readLocal(key: string): Promise<string | null> {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
-    const request = db.transaction('drafts', 'readonly').objectStore('drafts').get('latest');
+    const request = db.transaction('drafts', 'readonly').objectStore('drafts').get(key);
     request.onerror = () => reject(request.error);
-    request.onsuccess = () => {
-      try { resolve(typeof request.result === 'string' ? parseProject(request.result) : null); }
-      catch (error) { reject(error); }
-    };
+    request.onsuccess = () => resolve(typeof request.result === 'string' ? request.result : null);
   });
 }
 
-export async function saveDraft(doc: Doc) {
+export async function updateLocal(key: string, update: (value: string | null) => string) {
   const db = await openDatabase();
-  return new Promise<void>((resolve, reject) => {
+  return new Promise<string>((resolve, reject) => {
     const transaction = db.transaction('drafts', 'readwrite');
-    transaction.objectStore('drafts').put(serializeProject(doc), 'latest');
-    transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(transaction.error ?? new Error('草稿写入中断。'));
+    const store = transaction.objectStore('drafts');
+    let value = '';
+    const request = store.get(key);
+    request.onsuccess = () => {
+      try {
+        value = update(typeof request.result === 'string' ? request.result : null);
+        store.put(value, key);
+      } catch (error) {
+        transaction.abort();
+        reject(error);
+      }
+    };
+    transaction.oncomplete = () => resolve(value);
+    transaction.onabort = () => reject(transaction.error ?? new Error('本地写入中断。'));
     transaction.onerror = () => reject(transaction.error);
   });
+}
+
+export async function loadDraft(): Promise<Doc | null> {
+  const value = await readLocal('latest');
+  return value === null ? null : parseProject(value);
+}
+
+export function saveDraft(doc: Doc) {
+  return updateLocal('latest', () => serializeProject(doc));
 }

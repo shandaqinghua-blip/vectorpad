@@ -24,10 +24,10 @@ export function ConnectorHandles({ object, objects, zoom, onGrab }: {
   return <>{endpoints.map((endpoint) => {
     const point = endpointOf(objects, object.binding[endpoint]);
     if (!point) return null;
-    return <Circle key={endpoint} {...point} radius={5 / zoom} fill="#FFFFFF" stroke="#2563EB" strokeWidth={2 / zoom}
+    return <Circle key={endpoint} {...point} radius={5 / zoom} fill="#FFFFFF" stroke="#24634E" strokeWidth={2 / zoom}
       hitStrokeWidth={8 / zoom} onPointerDown={(event) => grab(event, endpoint)} />;
   })}{object.binding.route === 'orthogonal' && object.binding.waypoints?.map((point, index) =>
-    <Circle key={index} {...point} radius={5 / zoom} fill="#2563EB" stroke="#FFFFFF" strokeWidth={1.5 / zoom}
+    <Circle key={index} {...point} radius={5 / zoom} fill="#24634E" stroke="#FFFFFF" strokeWidth={1.5 / zoom}
       hitStrokeWidth={10 / zoom} draggable onPointerDown={(event) => { event.cancelBubble = true; }}
       onDragMove={(event) => { event.cancelBubble = true; }}
       onDragEnd={(event) => {

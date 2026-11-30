@@ -12,7 +12,7 @@ export function templateDoc(template: Exclude<Template, 'blank'>, name: string, 
   const layer = doc.layers[0].id;
   const w = Math.min(200, canvas.width * 0.25), h = Math.min(66, canvas.height * 0.14);
   function node(label: string, x: number, y: number, variant?: ShapeVariant): DrawObject {
-    const style = { ...DEFAULT_STYLE, fill: variant === 'diamond' ? '#FEF3C7' : '#DBEAFE' };
+    const style = { ...DEFAULT_STYLE, fill: variant === 'diamond' ? '#F5E8CF' : label === '显示错误' ? '#F3E1DD' : variant === 'terminator' ? '#D3E7DC' : DEFAULT_STYLE.fill };
     return { ...objectBase(layer, label, { x: canvas.width * x - w / 2, y: canvas.height * y - h / 2 }, style, makeId()),
       type: 'rect', w, h, cornerRadius: 5, label, variant };
   }

@@ -74,5 +74,5 @@ export const DEFAULT_TEXT: TextFormat = {
 };
 
 export const DEFAULT_STYLE: ObjectStyle = {
-  stroke: '#2563EB', strokeWidth: 2, fill: '#DBEAFE', opacity: 1, dash: null,
+  stroke: '#255E4C', strokeWidth: 2, fill: '#E0EEE6', opacity: 1, dash: null,
 };

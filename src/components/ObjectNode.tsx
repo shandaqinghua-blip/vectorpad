@@ -54,7 +54,7 @@ export const ObjectNode = memo(function ObjectNode({ object, draggable, preview,
     case 'arrow': {
       const head = arrowHeadSize(object);
       shape = <>
-        {highlighted && <Line points={object.points} stroke="#93C5FD" strokeWidth={Math.max(6, style.strokeWidth + 4)} lineCap="round" listening={false} />}
+        {highlighted && <Line points={object.points} stroke="#9DCAB8" strokeWidth={Math.max(6, style.strokeWidth + 4)} lineCap="round" listening={false} />}
         <Arrow {...paint} points={object.points} pointerWidth={head} pointerLength={head} fill={style.stroke ?? undefined} hitStrokeWidth={Math.max(12, style.strokeWidth)} />
       </>;
       break;

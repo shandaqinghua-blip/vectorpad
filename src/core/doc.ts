@@ -95,7 +95,7 @@ export function removeObjectSet(doc: Doc, removed: Set<string>): Doc {
   return { ...doc, objects, zOrder };
 }
 
-export function cloneObjects(objects: DrawObject[], layerId: string, offset: Vec2): DrawObject[] {
+export function cloneObjects(objects: DrawObject[], layerId: string, offset: Vec2, suffix = true): DrawObject[] {
   const ids = new Map(objects.map((object) => [object.id, makeId()]));
   const groupIds = new Map<string, string>();
   const counts = new Map<string, number>();
@@ -105,7 +105,7 @@ export function cloneObjects(objects: DrawObject[], layerId: string, offset: Vec
   for (const [groupId, count] of counts) if (count > 1) groupIds.set(groupId, makeId());
 
   return objects.map((object) => {
-    const clone: DrawObject = { ...structuredClone(object), id: ids.get(object.id)!, layerId, name: `${object.name.slice(0, 114)} 副本`, locked: false, visible: true,
+    const clone: DrawObject = { ...structuredClone(object), id: ids.get(object.id)!, layerId, name: suffix ? `${object.name.slice(0, 114)} 副本` : object.name, locked: false, visible: true,
       transform: { ...object.transform, x: object.transform.x + offset.x, y: object.transform.y + offset.y } };
     if (object.groupId && groupIds.has(object.groupId)) clone.groupId = groupIds.get(object.groupId)!;
     else delete clone.groupId;
@@ -116,7 +116,7 @@ export function cloneObjects(objects: DrawObject[], layerId: string, offset: Vec
         waypoints: clone.binding.waypoints?.map(({ x, y }) => ({ x: x + offset.x, y: y + offset.y })) };
       else {
         const { binding: _binding, ...arrow } = clone;
-        return { ...arrow, name: '箭头 副本' };
+        return { ...arrow, name: suffix ? '箭头 副本' : object.name };
       }
     }
     return clone;

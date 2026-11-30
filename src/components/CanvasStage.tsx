@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type Konva from 'konva';
 import { addObjects, canSelect, updateObjects } from '../core/doc';
-import { isConnector } from '../core/connectors';
+import { isConnector, resolveConnector, routingObstacles } from '../core/connectors';
 import { toggleGroupSelection } from '../core/groups';
 import { editableLayer } from '../core/layers';
 import { boxBetween, fitCamera, intersects, screenToWorld, zoomAt } from '../core/geometry';
@@ -20,6 +20,7 @@ import { CanvasObjects } from './CanvasObjects';
 import { ConnectorPreview } from './ConnectorPreview';
 import { ConnectorHandles } from './ConnectorHandles';
 import { PathHandles } from './PathHandles';
+import { drawingBounds } from './drawingMetrics';
 import { CanvasNavigation } from './CanvasNavigation';
 import { useConnectorTool } from './useConnectorTool';
 import { readNodeTransform, useLiveConnections } from './useLiveConnections';
@@ -34,6 +35,7 @@ export function CanvasStage({ showGrid, snapping, variant }: { showGrid: boolean
   const doc = useEditor((state) => state.doc);
   const tool = useEditor((state) => state.tool);
   const selection = useEditor((state) => state.selection);
+  const focusRequest = useEditor((state) => state.focusRequest);
   const style = useEditor((state) => state.defaultStyle);
   const activeLayerId = useEditor((state) => state.activeLayerId);
   const viewport = useRef<HTMLDivElement>(null);
@@ -72,6 +74,19 @@ export function CanvasStage({ showGrid, snapping, variant }: { showGrid: boolean
     setCamera(fitCamera(size, { width, height }));
     setTextEdit(null);
   }, [doc.id, size, width, height]);
+
+  useLayoutEffect(() => {
+    if (!focusRequest || !size.width || !size.height) return;
+    const current = useEditor.getState().doc;
+    const source = current.objects[focusRequest.id];
+    if (!source || !canSelect(current, source.id)) return;
+    const object = isConnector(source) ? resolveConnector(source, current.objects, routingObstacles(current.objects, current.layers)) : source;
+    const box = drawingBounds(object);
+    setCamera((camera) => {
+      const zoom = Math.max(0.1, Math.min(camera.zoom, (size.width - 56) / Math.max(box.width, 1), (size.height - 92) / Math.max(box.height, 1)));
+      return { zoom, x: size.width / 2 - (box.x + box.width / 2) * zoom, y: size.height / 2 - (box.y + box.height / 2) * zoom };
+    });
+  }, [focusRequest, size]);
 
   useLayoutEffect(() => {
     const selectedNodes = tool === 'select' ? movable.flatMap((id) => nodes.current.get(id) ?? []) : [];
@@ -284,7 +299,7 @@ export function CanvasStage({ showGrid, snapping, variant }: { showGrid: boolean
         }}>
         <Layer listening={false}>
           <Group {...worldProps}>
-            <Rect width={width} height={height} fill={background === 'transparent' ? '#FFFFFF' : background} shadowColor="#18273c" shadowOpacity={0.16} shadowBlur={12 / camera.zoom} shadowOffsetY={3 / camera.zoom} />
+            <Rect width={width} height={height} fill={background === 'transparent' ? '#FFFFFF' : background} stroke="#CCD0CC" strokeWidth={1 / camera.zoom} shadowColor="#273731" shadowOpacity={0.18} shadowBlur={16 / camera.zoom} shadowOffsetY={5 / camera.zoom} />
             {showGrid && <Grid width={width} height={height} zoom={camera.zoom} />}
           </Group>
         </Layer>
@@ -298,7 +313,7 @@ export function CanvasStage({ showGrid, snapping, variant }: { showGrid: boolean
               keepRatio={movable.length > 1} enabledAnchors={movable.length > 1 ? corners : [...corners, 'top-center', 'middle-left', 'middle-right', 'bottom-center']}
               flipEnabled={false} anchorSize={8} rotateAnchorOffset={24} rotationSnapTolerance={7.51}
               anchorStyleFunc={(anchor) => anchor.cornerRadius(anchor.hasName('rotater') ? 4 : 0)}
-              borderStroke="#2563EB" anchorStroke="#2563EB" anchorFill="#FFFFFF" borderStrokeWidth={1}
+              borderStroke="#24634E" anchorStroke="#24634E" anchorFill="#FFFFFF" borderStrokeWidth={1}
               boundBoxFunc={(oldBox, newBox) => newBox.width < 3 || newBox.height < 3 ? oldBox : newBox}
             />
             {path && <PathHandles object={path} zoom={camera.zoom} />}
@@ -310,12 +325,12 @@ export function CanvasStage({ showGrid, snapping, variant }: { showGrid: boolean
           <Group {...worldProps} clip={{ x: 0, y: 0, width, height }}>
             {tool === 'pen' && pen.length > 0 && <>
               <Line points={[...pen, ...(coordinates ? [coordinates] : [])].flatMap(({ x, y }) => [x, y])}
-                stroke="#2563EB" strokeWidth={1.5 / camera.zoom} />
+                stroke="#24634E" strokeWidth={1.5 / camera.zoom} />
               {pen.map((point, index) => <Circle key={index} {...point} radius={(index === 0 ? 5 : 3) / camera.zoom}
-                fill="#FFFFFF" stroke="#2563EB" strokeWidth={1.5 / camera.zoom} />)}
+                fill="#FFFFFF" stroke="#24634E" strokeWidth={1.5 / camera.zoom} />)}
             </>}
             {pendingShape && <ObjectNode object={pendingShape} preview />}
-            {box && <Rect {...box} fill="#2563EB22" stroke="#2563EB" strokeWidth={1 / camera.zoom} />}
+            {box && <Rect {...box} fill="#24634E22" stroke="#24634E" strokeWidth={1 / camera.zoom} />}
             <AlignmentGuides guides={snap.guides} width={width} height={height} zoom={camera.zoom} />
             {(tool === 'connector' || connect.preview.editingId) && <ConnectorPreview preview={connect.preview} zoom={camera.zoom} />}
           </Group>

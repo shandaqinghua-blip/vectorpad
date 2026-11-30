@@ -1,9 +1,11 @@
 import { create } from 'zustand';
-import { addObjects, canSelect, cloneObjects, createDoc, groupObjects, ungroupObjects, visibleObjects } from '../core/doc';
-import { isConnector, resolveConnector } from '../core/connectors';
+import { addObjects, canSelect, cloneObjects, createDoc, groupObjects, ungroupObjects, updateObjects, visibleObjects } from '../core/doc';
+import { isConnector, resolveConnector, routingObstacles } from '../core/connectors';
 import { expandGroups } from '../core/groups';
 import { EMPTY_HISTORY, record, step } from '../core/history';
 import { activeLayerFor, editableLayer } from '../core/layers';
+import { applyAppearance, sampleAppearance } from '../core/appearance';
+import type { Appearance } from '../core/appearance';
 import { switchPage } from '../core/pages';
 import { DEFAULT_STYLE } from '../core/types';
 import type { History } from '../core/history';
@@ -18,6 +20,8 @@ type Editor = {
   defaultStyle: ObjectStyle;
   history: History;
   clipboard: DrawObject[];
+  appearance: Appearance | null;
+  focusRequest: { id: string } | null;
   status: string;
   setStatus: (status: string) => void;
   setTool: (tool: Tool) => void;
@@ -29,6 +33,9 @@ type Editor = {
   change: (label: string, edit: (doc: Doc) => Doc, selection?: string[], destinationLayer?: string) => void;
   travel: (direction: 'undo' | 'redo') => void;
   copy: () => void;
+  copyAppearance: () => void;
+  pasteAppearance: () => void;
+  focusObject: (id: string) => void;
   paste: (duplicate?: boolean) => void;
   group: (remove?: boolean) => void;
   setDefaultStyle: (patch: Partial<ObjectStyle>) => void;
@@ -36,23 +43,31 @@ type Editor = {
 
 const initial = createDoc();
 const validSelection = (doc: Doc, ids: string[]) => expandGroups(doc, ids).filter((id) => canSelect(doc, id));
-const copySelection = (doc: Doc, ids: string[]) => visibleObjects(doc).filter((object) => ids.includes(object.id))
-  .map((object) => isConnector(object) ? resolveConnector(object, doc.objects) : object);
+export function copySelection(doc: Doc, ids: string[]) {
+  const selected = new Set(ids);
+  const objects = visibleObjects(doc).filter(({ id }) => selected.has(id));
+  const obstacles = objects.some((object) => isConnector(object) && object.binding.route === 'orthogonal') ? routingObstacles(doc.objects, doc.layers) : undefined;
+  return objects.map((object) => isConnector(object) ? resolveConnector(object, doc.objects, obstacles) : object);
+}
 
 export const useEditor = create<Editor>((set, get) => ({
   doc: initial, activeLayerId: initial.layers[0].id, selection: [], tool: 'select',
-  defaultStyle: DEFAULT_STYLE, history: EMPTY_HISTORY, clipboard: [], status: '就绪',
+  defaultStyle: DEFAULT_STYLE, history: EMPTY_HISTORY, clipboard: [], appearance: null, focusRequest: null, status: '就绪',
   setStatus: (status) => set({ status }),
   setTool: (tool) => set({ tool }),
   setSelection: (ids) => set({ selection: validSelection(get().doc, ids) }),
   selectLayer: (id) => {
     if (get().doc.layers.some((layer) => layer.id === id)) set({ activeLayerId: id });
   },
+  focusObject: (id) => {
+    if (!canSelect(get().doc, id)) return;
+    set({ tool: 'select', selection: validSelection(get().doc, [id]), focusRequest: { id } });
+  },
   selectPage: (id) => {
     const doc = switchPage(get().doc, id);
-    if (doc !== get().doc) set({ doc, activeLayerId: activeLayerFor(doc), selection: [], status: '已切换页面' });
+    if (doc !== get().doc) set({ doc, activeLayerId: activeLayerFor(doc), selection: [], focusRequest: null, status: '已切换页面' });
   },
-  replace: (doc, status) => set({ doc, status, activeLayerId: activeLayerFor(doc), selection: [], history: EMPTY_HISTORY }),
+  replace: (doc, status) => set({ doc, status, activeLayerId: activeLayerFor(doc), selection: [], history: EMPTY_HISTORY, focusRequest: null }),
   applyRemote: (doc, status) => set({
     doc, status, activeLayerId: activeLayerFor(doc, get().activeLayerId), selection: validSelection(doc, get().selection), history: EMPTY_HISTORY,
   }),
@@ -80,6 +95,15 @@ export const useEditor = create<Editor>((set, get) => ({
     const { doc, selection } = get();
     const clipboard = copySelection(doc, selection);
     if (clipboard.length) set({ clipboard, status: `已复制 ${clipboard.length} 个对象` });
+  },
+  copyAppearance: () => {
+    const { doc, selection } = get();
+    if (selection.length !== 1) return;
+    set({ appearance: sampleAppearance(doc.objects[selection[0]]), status: '已复制样式' });
+  },
+  pasteAppearance: () => {
+    const { appearance, selection, change } = get();
+    if (appearance && selection.length) change('粘贴样式', (doc) => updateObjects(doc, selection, (object) => applyAppearance(object, appearance)));
   },
   paste: (duplicate = false) => {
     const { doc, selection, clipboard, activeLayerId, change } = get();

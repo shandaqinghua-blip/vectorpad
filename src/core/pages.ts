@@ -39,6 +39,22 @@ export function renamePage(doc: Doc, name: string): Doc {
   return trimmed ? withPages(doc, pagesOf(doc).map((page) => page.id === id ? { ...page, name: trimmed } : page), id) : doc;
 }
 
+export function duplicatePage(doc: Doc): Doc {
+  const pages = pagesOf(doc);
+  if (pages.length >= MAX_PAGES) return doc;
+  const index = pages.findIndex(({ id }) => id === (doc.page?.current.id ?? doc.id));
+  const source = pages[index];
+  const names = new Set(pages.map(({ name }) => name));
+  const stem = source.name.slice(0, 110);
+  let name = `${stem} 副本`;
+  let count = 2;
+  while (names.has(name)) name = `${stem} 副本 ${count++}`;
+  // 图层、图元编号只在一页内有效。共享未修改的内容，后续编辑各自生成新快照。
+  const copy = { ...source, id: makeId(), name };
+  pages.splice(index + 1, 0, copy);
+  return withPages(doc, pages, copy.id);
+}
+
 export function deletePage(doc: Doc): Doc {
   const id = doc.page?.current.id ?? doc.id;
   const pages = pagesOf(doc);

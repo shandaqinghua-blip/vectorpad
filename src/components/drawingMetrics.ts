@@ -16,7 +16,7 @@ export function textSize(object: TextObject) {
   return { width, height: Math.max(1, lines.length * object.fontSize * object.lineHeight) };
 }
 
-function localBounds(object: DrawObject): Box {
+export function localBounds(object: DrawObject): Box {
   if (object.type === 'ellipse') return { x: -object.rx, y: -object.ry, width: object.rx * 2, height: object.ry * 2 };
   if (object.type === 'path') return pathBounds(object.contours);
   if (object.type === 'rect' || object.type === 'image') return { x: 0, y: 0, width: object.w, height: object.h };
