@@ -1,4 +1,5 @@
 import { Fragment, lazy, Suspense, useCallback, useState } from 'react';
+import type { DragEvent } from 'react';
 import { CanvasStage } from './components/CanvasStage';
 import { Icon } from './components/Icon';
 import { Inspector } from './components/Inspector';
@@ -27,7 +28,7 @@ export function App() {
   const status = useEditor((state) => state.status);
   const {
     fileInput, assetInput, draft, saveStatus, error,
-    chooseProject, chooseAsset, saveFile, openFile, importFile,
+    chooseProject, chooseAsset, saveFile, openFile, importFile, handleDroppedFiles,
     decideDraft, dismissDraft, clearError,
   } = useProjectFiles(doc);
   const [variant, setVariant] = useState<ShapeVariant>();
@@ -35,6 +36,28 @@ export function App() {
   const [inspectorOpen, setInspectorOpen] = useState(() => matchMedia('(min-width: 761px)').matches);
   const [grid, setGrid] = useState(true);
   const [snapping, setSnapping] = useState(true);
+  const [fileOverCanvas, setFileOverCanvas] = useState(false);
+
+  function previewFileDrop(event: DragEvent<HTMLDivElement>) {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    setFileOverCanvas(true);
+  }
+
+  function leaveDropArea(event: DragEvent<HTMLDivElement>) {
+    // 从画布移到画布内部的按钮时，拖放提示仍应保留。
+    if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+    setFileOverCanvas(false);
+  }
+
+  function dropOnCanvas(event: DragEvent<HTMLDivElement>) {
+    setFileOverCanvas(false);
+    if (!event.dataTransfer.types.includes('Files') && !event.dataTransfer.files.length) return;
+    // 阻止浏览器跳到本地文件地址，避免丢失当前工作台。
+    event.preventDefault();
+    void handleDroppedFiles(Array.from(event.dataTransfer.files));
+  }
 
   const chooseTool = useCallback((tool: Tool) => {
     setVariant(undefined);
@@ -54,7 +77,7 @@ export function App() {
       <ProjectTitle name={doc.name} />
       <div className="top-actions" aria-label="文档操作">
         <button aria-label="新建" onClick={() => setDialog('new')} title="新建画布"><Icon name="plus" size={17} /><span>新建</span></button>
-        <button aria-label="打开" onClick={chooseProject} title="打开（Ctrl+O）"><Icon name="open" size={17} /><span>打开</span></button>
+        <button aria-label="打开" onClick={chooseProject} title="打开（Ctrl+O，也可拖入工程文件）"><Icon name="open" size={17} /><span>打开</span></button>
         <button aria-label="保存" onClick={saveFile} title="保存（Ctrl+S）"><Icon name="save" size={17} /><span>保存</span></button>
         <span className="divider" />
         <button aria-label="撤销" title="撤销（Ctrl+Z）" disabled={!history.undo.length} onClick={() => editor.travel('undo')}><Icon name="undo" size={17} /></button>
@@ -89,7 +112,8 @@ export function App() {
         <span className="tool-divider" />
         <ShapeLibrary active={tool === 'rect' && !!variant} choose={(choice) => { setVariant(choice); editor.setTool('rect'); }} />
       </nav>
-      <div className="center">
+      <div className="center" onDragOver={previewFileDrop} onDragLeave={leaveDropArea} onDrop={dropOnCanvas}>
+        {fileOverCanvas && <div className="file-drop-hint" role="status">松开文件以打开工程或导入素材</div>}
         <div className="canvas-header">
           <PageStrip />
           <div className="canvas-actions" aria-label="画布操作">

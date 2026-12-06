@@ -117,6 +117,22 @@ export function useProjectFiles(doc: Doc) {
     }
   }
 
+  async function handleDroppedFiles(files: File[]) {
+    if (files.length !== 1) {
+      setError('请一次拖入一个工程文件或素材。');
+      return;
+    }
+
+    const file = files[0];
+    if (/\.json$/i.test(file.name)) {
+      await openFile(file);
+    } else if (/\.(svg|png|jpe?g|webp)$/i.test(file.name)) {
+      await importFile(file);
+    } else {
+      setError('请拖入工程文件（.vproj.json）或 PNG、JPEG、WebP、SVG。');
+    }
+  }
+
   function decideDraft(restore: boolean) {
     if (restore && draft) useEditor.getState().replace(draft, '已恢复草稿');
     dismissDraft();
@@ -124,7 +140,7 @@ export function useProjectFiles(doc: Doc) {
 
   return {
     fileInput, assetInput, draft, saveStatus, error,
-    chooseProject, chooseAsset, saveFile, openFile, importFile,
+    chooseProject, chooseAsset, saveFile, openFile, importFile, handleDroppedFiles,
     decideDraft, dismissDraft, clearError: () => setError(''),
   };
 }
