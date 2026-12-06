@@ -1,5 +1,9 @@
 # 开发文档与文件地图
 
+## 整体分工
+
+界面层接收鼠标和键盘输入；工具层解释绘制手势；状态层维护当前文档与编辑命令；核心层计算图元、页面和历史的变化；存取层负责文件及浏览器存储。相机、拖动预览留在画布组件中，选中项和剪贴板放在状态层，只有文档数据写入工程文件。
+
 ## 数据如何流动
 
 1. `index.html` 加载 `main.tsx`，`main.tsx` 根据地址打开画板或只读查看页。画板由 `App` 组装工具栏、画布和属性面板。
@@ -15,7 +19,9 @@
 | `package.json`、`package-lock.json` | 前者声明依赖和运行命令，后者固定安装时得到的完整依赖版本。 |
 | `tsconfig.json`、`vite.config.ts` | TypeScript 严格检查和 Vite 打包设置。使用相对资源路径让构建支持 GitHub Pages 仓库子目录。 |
 | `src/main.tsx` | 把 `App` 挂载到网页，同时引入工作台样式。 |
-| `src/App.tsx` | 组装工作台，处理文件操作、快捷键、恢复提示和页面状态。 |
+| `src/App.tsx` | 组装工作台，管理面板和对话框，将文件操作及快捷键交给独立模块。 |
+| `src/components/useProjectFiles.ts` | 管理草稿读取、恢复决定、写入顺序，以及保存、打开和素材导入。打开文件校验成功后才替换当前画板。 |
+| `src/components/useEditorShortcuts.ts` | 把键盘输入分派给编辑命令和文件操作，避免打字、输入法或对话框操作误触画板。 |
 | `src/styles.css` | 控制三栏布局、按钮、工作台配色和窄屏布局。 |
 | `src/components/CanvasStage.tsx` | 连接鼠标、工具、文档和 Konva。控制坐标、画板视图、拖动、框选和变换。 |
 | `src/components/ObjectNode.tsx` | 把文档中的一个图元转换成矩形、椭圆、线或文字等可渲染节点。 |
@@ -25,7 +31,8 @@
 | `src/components/useConnectorTool.ts`、`useLiveConnections.ts` | 管理点击和拖拽连线，读取画布临时变换以更新拖动中的连接端点。 |
 | `src/components/Grid.tsx` | 绘制网格。低倍缩放时降低网格密度，画布单位保持稳定。 |
 | `src/components/konva.ts` | 注册项目使用的 Konva 图元，统一渲染适配入口。 |
-| `src/components/Inspector.tsx` | 按属性、图层、组件三个标签组织右栏，把输入转换为更新命令。 |
+| `src/components/Inspector.tsx` | 组织属性、图层、组件三个标签，按选择情况显示各类属性面板。 |
+| `src/components/AppearancePanel.tsx`、`TextProperties.tsx` | 分别处理颜色、线条、标签，以及文字排版。输入转换成文档命令，便于分别维护。 |
 | `src/components/GeometryPanel.tsx`、`NumberField.tsx`、`src/core/preciseTransform.ts` | 输入中心位置、宽高和旋转角度。界面负责提交时机，核心负责保持对象中心的几何计算，便于独立测试。 |
 | `src/core/appearance.ts` | 定义外观取样及粘贴规则，让文字、线条、图形之间的颜色转换由同一处处理。 |
 | `src/components/ObjectOutline.tsx` | 按名称、标签、文字和图层搜索当前页的对象，选择或定位对象。 |
@@ -36,7 +43,7 @@
 | `src/components/NewDocument.tsx`、`ExportDialog.tsx` | 收集新画布参数或导出参数，分别调用文档工厂、模板或 SVG、PNG、PDF 导出。 |
 | `src/components/Icon.tsx` | 保存原创控件图标的矢量线条，仅用于工具界面。 |
 | `src/tools/drawTool.ts` | 定义工具和快捷键、规范拖拽方向、生成图形、限制画笔采样。 |
-| `src/store/editorStore.ts` | 提供文档、选中项、默认样式、剪贴板和历史的统一入口。 |
+| `src/store/editorStore.ts` | 管理文档、选择、默认样式、剪贴板和历史。全选、删除、微调是公共命令，供按钮和快捷键复用。 |
 | `src/core/types.ts` | 定义图元、文档、图层和样式数据。所有环节使用同一组类型。 |
 | `src/core/doc.ts` | 建空文档、加删改图元、选择验证、复制和调整叠放顺序。 |
 | `src/core/geometry.ts` | 计算包围盒、画布坐标转换、比例与旋转中心。 |
@@ -52,7 +59,7 @@
 | `src/io/shareLink.ts`、`collaboration.ts` | 生成可解析的只读链接，或对齐协作双方的图稿版本，并处理同时编辑产生的冲突。 |
 | `src/io/autosave.ts` | 提供 IndexedDB 读写事务，分别保存最近一次草稿和本地组件库。组件读写共用一个事务，避免多个窗口同时收藏时覆盖彼此。 |
 | `src/io/exportSvg.ts`、`exportPng.ts` | SVG 逐图元生成。PNG 将相同的导出内容绘成位图，支持不同尺寸。 |
-| `tests/editor.test.ts`、`project.test.ts` | 分别验证编辑和历史、工程文件和 SVG，可在没有浏览器界面的环境运行。 |
+| `tests/` | 验证几何、文件、排版、关系和工作台操作。`editorCommands.test.ts` 检查全选过滤、微调、删除关联连线及撤销。 |
 | `.github/workflows/ci.yml`、`pages.yml` | GitHub 上自动检查测试和构建，手动发布到 GitHub Pages。 |
 | `docs/`、`README.md`、`LICENSE` | 保存选型过程、文件格式、验收、演示素材和许可证。 |
 
@@ -111,6 +118,12 @@
 界面采用灰白工作台、深绿选中态、紧凑工具栏和清楚的分隔线。右栏拆成属性、图层和组件，数字输入对齐排列；收起右栏可以扩大画布，手机宽度默认收起。组件库、缩略图、导出和协作按需加载，首屏 JS 与 CSS 的构建 gzip 合计约 203 kB，上一版约 198 kB，本轮无新增依赖。
 
 验证：68 项自动测试及生产构建通过。Edge 浏览器覆盖精确尺寸与旋转、外观复制及撤销、搜索定位、收藏与刷新恢复、带连线组件插入、页面副本独立编辑、桌面及 390px 窄屏。原有 SVG 导入与节点编辑、多页 PDF、只读分享、双端协作流程也通过回归。
+
+## 2026-12-06 · 职责整理
+
+`App.tsx` 中的文件生命周期和键盘监听分别移到 `useProjectFiles`、`useEditorShortcuts`，入口保留页面组装。属性栏分出 `AppearancePanel` 和 `TextProperties`。同一个操作通过状态层统一提交，避免菜单和快捷键各自维护一份删除或移动逻辑。
+
+外观复制按照文字、线条、形状、图片分别处理。注释说明颜色映射的原因、绑定连线的移动限制，以及草稿异步写入的先后关系。维护入口和修改流程见 [维护说明](maintenance.md)。
 
 ## 首次上传与发布
 

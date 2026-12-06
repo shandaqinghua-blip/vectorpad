@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { addObjects, canSelect, cloneObjects, createDoc, groupObjects, ungroupObjects, updateObjects, visibleObjects } from '../core/doc';
+import { addObjects, canSelect, cloneObjects, createDoc, deleteObjects, groupObjects, ungroupObjects, updateObjects, visibleObjects } from '../core/doc';
 import { isConnector, resolveConnector, routingObstacles } from '../core/connectors';
 import { expandGroups } from '../core/groups';
 import { EMPTY_HISTORY, record, step } from '../core/history';
@@ -26,6 +26,9 @@ type Editor = {
   setStatus: (status: string) => void;
   setTool: (tool: Tool) => void;
   setSelection: (ids: string[]) => void;
+  selectAll: () => void;
+  removeSelection: () => void;
+  nudgeSelection: (dx: number, dy: number) => void;
   selectLayer: (id: string) => void;
   selectPage: (id: string) => void;
   replace: (doc: Doc, label: string) => void;
@@ -56,6 +59,25 @@ export const useEditor = create<Editor>((set, get) => ({
   setStatus: (status) => set({ status }),
   setTool: (tool) => set({ tool }),
   setSelection: (ids) => set({ selection: validSelection(get().doc, ids) }),
+  selectAll: () => {
+    const { doc, setSelection } = get();
+    set({ tool: 'select' });
+    setSelection(visibleObjects(doc).map(({ id }) => id));
+  },
+  removeSelection: () => {
+    const { selection, change } = get();
+    change('删除对象', (doc) => deleteObjects(doc, selection), []);
+  },
+  nudgeSelection: (dx, dy) => {
+    if (!Number.isFinite(dx) || !Number.isFinite(dy) || (dx === 0 && dy === 0)) return;
+    const { selection, change } = get();
+    change('微调位置', (doc) => updateObjects(doc, selection, (object) => {
+      // 绑定连线由两端图形决定位置，单独平移会破坏连接关系。
+      if (isConnector(object)) return object;
+      const { transform } = object;
+      return { ...object, transform: { ...transform, x: transform.x + dx, y: transform.y + dy } };
+    }));
+  },
   selectLayer: (id) => {
     if (get().doc.layers.some((layer) => layer.id === id)) set({ activeLayerId: id });
   },
