@@ -1,0 +1,375 @@
+{
+  "version": 3,
+  "id": "5ld6hegjsr",
+  "name": "学生登录流程 · 评审示例",
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "background": "#FFFFFF"
+  },
+  "layers": [
+    {
+      "id": "e0khfddenh",
+      "name": "图层 1",
+      "visible": true,
+      "locked": false,
+      "opacity": 1
+    }
+  ],
+  "objects": {
+    "agax147ayi": {
+      "id": "agax147ayi",
+      "layerId": "e0khfddenh",
+      "name": "开始登录",
+      "transform": {
+        "x": 540,
+        "y": 60.60000000000001,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1
+      },
+      "style": {
+        "stroke": "#255E4C",
+        "strokeWidth": 2,
+        "fill": "#D3E7DC",
+        "opacity": 1,
+        "dash": null
+      },
+      "visible": true,
+      "locked": false,
+      "type": "rect",
+      "w": 200,
+      "h": 66,
+      "cornerRadius": 5,
+      "label": "开始登录",
+      "variant": "terminator"
+    },
+    "ksj7war22c": {
+      "id": "ksj7war22c",
+      "layerId": "e0khfddenh",
+      "name": "输入账号和密码",
+      "transform": {
+        "x": 540,
+        "y": 211.8,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1
+      },
+      "style": {
+        "stroke": "#255E4C",
+        "strokeWidth": 2,
+        "fill": "#E0EEE6",
+        "opacity": 1,
+        "dash": null
+      },
+      "visible": true,
+      "locked": false,
+      "type": "rect",
+      "w": 200,
+      "h": 66,
+      "cornerRadius": 5,
+      "label": "输入账号和密码",
+      "variant": "parallelogram"
+    },
+    "vhqfesgrap": {
+      "id": "vhqfesgrap",
+      "layerId": "e0khfddenh",
+      "name": "验证通过？",
+      "transform": {
+        "x": 540,
+        "y": 377.4,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1
+      },
+      "style": {
+        "stroke": "#255E4C",
+        "strokeWidth": 2,
+        "fill": "#F5E8CF",
+        "opacity": 1,
+        "dash": null
+      },
+      "visible": true,
+      "locked": false,
+      "type": "rect",
+      "w": 200,
+      "h": 66,
+      "cornerRadius": 5,
+      "label": "验证通过？",
+      "variant": "diamond"
+    },
+    "liuzj47ero": {
+      "id": "liuzj47ero",
+      "layerId": "e0khfddenh",
+      "name": "进入学生首页",
+      "transform": {
+        "x": 540,
+        "y": 557.4,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1
+      },
+      "style": {
+        "stroke": "#255E4C",
+        "strokeWidth": 2,
+        "fill": "#D3E7DC",
+        "opacity": 1,
+        "dash": null
+      },
+      "visible": true,
+      "locked": false,
+      "type": "rect",
+      "w": 200,
+      "h": 66,
+      "cornerRadius": 5,
+      "label": "进入学生首页",
+      "variant": "terminator"
+    },
+    "2vkjblpwyk": {
+      "id": "2vkjblpwyk",
+      "layerId": "e0khfddenh",
+      "name": "显示错误",
+      "transform": {
+        "x": 936.8000000000002,
+        "y": 377.4,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1
+      },
+      "style": {
+        "stroke": "#255E4C",
+        "strokeWidth": 2,
+        "fill": "#F3E1DD",
+        "opacity": 1,
+        "dash": null
+      },
+      "visible": true,
+      "locked": false,
+      "type": "rect",
+      "w": 200,
+      "h": 66,
+      "cornerRadius": 5,
+      "label": "显示错误"
+    },
+    "4l9t0ihrxb": {
+      "id": "4l9t0ihrxb",
+      "name": "连接线",
+      "type": "arrow",
+      "binding": {
+        "start": {
+          "objectId": "agax147ayi",
+          "side": "bottom"
+        },
+        "end": {
+          "objectId": "ksj7war22c",
+          "side": "top"
+        },
+        "route": "orthogonal"
+      },
+      "layerId": "e0khfddenh",
+      "visible": true,
+      "locked": false,
+      "style": {
+        "stroke": "#255E4C",
+        "strokeWidth": 2,
+        "fill": null,
+        "opacity": 1,
+        "dash": null
+      },
+      "headSize": 12,
+      "points": [
+        0,
+        0,
+        0,
+        85.2
+      ],
+      "transform": {
+        "x": 640,
+        "y": 126.60000000000001,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1
+      }
+    },
+    "z3wcvgr5i4": {
+      "id": "z3wcvgr5i4",
+      "name": "连接线",
+      "type": "arrow",
+      "binding": {
+        "start": {
+          "objectId": "ksj7war22c",
+          "side": "bottom"
+        },
+        "end": {
+          "objectId": "vhqfesgrap",
+          "side": "top"
+        },
+        "route": "orthogonal"
+      },
+      "layerId": "e0khfddenh",
+      "visible": true,
+      "locked": false,
+      "style": {
+        "stroke": "#255E4C",
+        "strokeWidth": 2,
+        "fill": null,
+        "opacity": 1,
+        "dash": null
+      },
+      "headSize": 12,
+      "points": [
+        0,
+        0,
+        0,
+        99.59999999999997
+      ],
+      "transform": {
+        "x": 640,
+        "y": 277.8,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1
+      }
+    },
+    "1mzsy5etjn": {
+      "id": "1mzsy5etjn",
+      "name": "连接线",
+      "type": "arrow",
+      "binding": {
+        "start": {
+          "objectId": "vhqfesgrap",
+          "side": "bottom"
+        },
+        "end": {
+          "objectId": "liuzj47ero",
+          "side": "top"
+        },
+        "route": "orthogonal"
+      },
+      "layerId": "e0khfddenh",
+      "visible": true,
+      "locked": false,
+      "style": {
+        "stroke": "#255E4C",
+        "strokeWidth": 2,
+        "fill": null,
+        "opacity": 1,
+        "dash": null
+      },
+      "headSize": 12,
+      "points": [
+        0,
+        0,
+        0,
+        114
+      ],
+      "transform": {
+        "x": 640,
+        "y": 443.4,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1
+      },
+      "label": "是"
+    },
+    "ftumbhsmi5": {
+      "id": "ftumbhsmi5",
+      "name": "连接线",
+      "type": "arrow",
+      "binding": {
+        "start": {
+          "objectId": "vhqfesgrap",
+          "side": "right"
+        },
+        "end": {
+          "objectId": "2vkjblpwyk",
+          "side": "left"
+        },
+        "route": "orthogonal"
+      },
+      "layerId": "e0khfddenh",
+      "visible": true,
+      "locked": false,
+      "style": {
+        "stroke": "#255E4C",
+        "strokeWidth": 2,
+        "fill": null,
+        "opacity": 1,
+        "dash": null
+      },
+      "headSize": 12,
+      "points": [
+        0,
+        0,
+        196.80000000000018,
+        0
+      ],
+      "transform": {
+        "x": 740,
+        "y": 410.4,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1
+      },
+      "label": "否"
+    },
+    "5yhg51ep2g": {
+      "id": "5yhg51ep2g",
+      "name": "连接线",
+      "type": "arrow",
+      "binding": {
+        "start": {
+          "objectId": "2vkjblpwyk",
+          "side": "top"
+        },
+        "end": {
+          "objectId": "ksj7war22c",
+          "side": "right"
+        },
+        "route": "orthogonal"
+      },
+      "layerId": "e0khfddenh",
+      "visible": true,
+      "locked": false,
+      "style": {
+        "stroke": "#255E4C",
+        "strokeWidth": 2,
+        "fill": null,
+        "opacity": 1,
+        "dash": null
+      },
+      "headSize": 12,
+      "points": [
+        0,
+        0,
+        0,
+        -132.59999999999997,
+        -316.8000000000002,
+        -132.59999999999997
+      ],
+      "transform": {
+        "x": 1036.8000000000002,
+        "y": 377.4,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1
+      }
+    }
+  },
+  "zOrder": {
+    "e0khfddenh": [
+      "agax147ayi",
+      "ksj7war22c",
+      "vhqfesgrap",
+      "liuzj47ero",
+      "2vkjblpwyk",
+      "4l9t0ihrxb",
+      "z3wcvgr5i4",
+      "1mzsy5etjn",
+      "ftumbhsmi5",
+      "5yhg51ep2g"
+    ]
+  },
+  "createdAt": "2026-12-06T12:20:01.829Z",
+  "updatedAt": "2026-12-06T12:20:01.829Z"
+}

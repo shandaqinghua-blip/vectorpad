@@ -20,7 +20,7 @@
 | `tsconfig.json`、`vite.config.ts` | TypeScript 严格检查和 Vite 打包设置。使用相对资源路径让构建支持 GitHub Pages 仓库子目录。 |
 | `src/main.tsx` | 把 `App` 挂载到网页，同时引入工作台样式。 |
 | `src/App.tsx` | 组装工作台，管理面板和对话框，将文件操作及快捷键交给独立模块。 |
-| `src/components/useProjectFiles.ts` | 管理草稿读取、恢复决定、写入顺序，以及保存、打开和素材导入。打开文件校验成功后才替换当前画板。 |
+| `src/components/useProjectFiles.ts` | 管理草稿读写及文件操作。文件选择和拖入共用打开与素材导入逻辑，工程校验成功后才替换当前画板。 |
 | `src/components/useEditorShortcuts.ts` | 把键盘输入分派给编辑命令和文件操作，避免打字、输入法或对话框操作误触画板。 |
 | `src/styles.css` | 控制三栏布局、按钮、工作台配色和窄屏布局。 |
 | `src/components/CanvasStage.tsx` | 连接鼠标、工具、文档和 Konva。控制坐标、画板视图、拖动、框选和变换。 |
@@ -125,6 +125,10 @@
 
 外观复制按照文字、线条、形状、图片分别处理。注释说明颜色映射的原因、绑定连线的移动限制，以及草稿异步写入的先后关系。维护入口和修改流程见 [维护说明](maintenance.md)。
 
+## 提交版验收
+
+从[评审与验收指南](review-guide.md)下载可编辑样例或直接打开内置模板。拖入文件时，界面接收拖放，文件模块按类型调用既有的打开或导入流程。工程先经存取层校验，素材导入则通过状态层写入当前图层，可撤销。该路径复用现有模型和文件格式。
+
 ## 首次上传与发布
 
 项目的本地仓库在 `D:\桌面\vbicoding\vectorpad`，已经有 `main` 和提交记录。Git 在电脑上维护这些记录，GitHub 把选定记录同步给团队。到 GitHub 新建一个空白仓库，名称可用 `vectorpad`，并复制 HTTPS 地址。把下方 `YOUR-ACCOUNT` 换成自己的 GitHub 用户名。PowerShell 中先查看目录、提交和远端，再绑定空仓库并推送。[上传本地代码的官方步骤](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github)
@@ -141,4 +145,4 @@ git push origin v0.1.0
 
 `origin` 是参赛仓库的简称，`main` 是共享主分支。已有 `origin` 时，先核对地址。下一项功能从 `main` 开 `feat/模块名` 分支，完成后提交并推送该分支。在 GitHub 发起 Pull Request（合并申请），让队友核对实际功能和文件范围后合入。这样每个功能都能对应到负责人、变更和验收记录。[GitHub 合并申请入门](https://docs.github.com/en/pull-requests/get-started/pull-request-quickstart)
 
-公网体验按需启用。进入仓库 **Settings → Pages**，将来源设为 **GitHub Actions**，在 **Actions → 手动发布到 GitHub Pages** 点击 **Run workflow**。部署成功后打开输出的链接，重做一次画图、保存和打开。提交时准备该链接、仓库链接、演示视频和开发文档，补录成员姓名与真实分工。[Vite 发布说明](https://vite.dev/guide/static-deploy.html#github-pages)
+公网体验按需启用。进入仓库 **Settings → Pages**，将来源设为 **GitHub Actions**，在 **Actions → 手动发布到 GitHub Pages** 点击 **Run workflow**。部署成功后打开输出的链接，重做一次画图、保存和打开。参赛入口、演示视频和验证步骤统一见 [README](../README.md#参赛材料) 与 [评审与验收指南](review-guide.md)。[Vite 发布说明](https://vite.dev/guide/static-deploy.html#github-pages)

@@ -9,7 +9,7 @@
 | 想改的内容 | 先看这些文件 |
 | --- | --- |
 | 页面布局、显示或隐藏面板 | `App.tsx`、`styles.css` |
-| 保存、打开、导入、草稿恢复 | `components/useProjectFiles.ts`，再看 `io/` |
+| 保存、打开、拖入、导入、草稿恢复 | `components/useProjectFiles.ts`，再看 `io/` |
 | 快捷键 | `components/useEditorShortcuts.ts` |
 | 对象删除、全选、微调、撤销 | `store/editorStore.ts` |
 | 颜色、线宽、透明度、标签 | `components/AppearancePanel.tsx` |

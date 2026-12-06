@@ -1,6 +1,6 @@
 # VectorPad · 矢量画板
 
-VectorPad 用来画流程图、课堂示意图和报告配图。它在浏览器里运行，图形和文字可以分别编辑，画好的内容可以保存为工程文件，或导出为 SVG、PNG、PDF。
+VectorPad 面向需要绘制课堂示意图、实验流程和报告配图的学生。画图、改字和排版都在浏览器中完成。连接线随节点移动，常用流程可收藏为组件。编辑好的工程可以再次打开，也能导出为 SVG、PNG 或 PDF。
 
 ![工作台](docs/media/interface.png)
 
@@ -9,22 +9,22 @@ VectorPad 用来画流程图、课堂示意图和报告配图。它在浏览器�
 协同码力实践挑战 · 赛道一（原创项目）· 赛题二（轻量级矢量绘图 / 示意图工具）。
 
 - [项目演示视频（约 1 分 30 秒）](docs/media/vectorpad-final-demo.mp4)展示绘图、文字排版、对象变换、工程文件保存与打开，以及图层、对齐、组件复用和 PNG/SVG 导出。
-- [开发文档](docs/architecture.md)说明五层结构、模块关系和运行验证。[项目开发进度](docs/ai-log.md)附有对应提交。
+- [评审与验收指南](docs/review-guide.md)列出操作步骤、预期结果和对应材料。[学生登录示例工程](docs/examples/student-login.vproj.json)可下载并拖到画布上打开。
+- [开发文档](docs/architecture.md)说明五层结构和模块关系。[项目开发进度](docs/ai-log.md)附有对应提交。[成员排名](docs/team.md)按参赛确认顺序列出。
 - [第三方资源与许可证](#第三方资源与许可证) · [AI 工具使用声明](#ai-工具使用声明) · [分工与提交记录](#分工与提交记录)
 
 ## 运行项目
 
-开发需要 Node.js 22.12 或更新版本和 npm。项目在 Windows、Node.js 24 和 Edge 上验证。打开 PowerShell，执行：
+开发需要 Node.js 22.12 或更新版本和 npm。项目在 Windows、Node.js 24 和 Edge 上验证。下载仓库或运行 `git clone https://github.com/shandaqinghua-blip/vectorpad.git`，进入包含 `package.json` 的文件夹，再在 PowerShell 执行：
 
 ```powershell
-Set-Location -LiteralPath 'D:\桌面\vbicoding\vectorpad'
 npm.cmd ci
 npm.cmd run dev
 ```
 
-安装在其他目录时，把第一行换成自己的项目路径。macOS 和 Linux 使用 `npm` 代替 `npm.cmd`。浏览器地址以终端输出为准，通常是 `http://localhost:5173/`。
+macOS 和 Linux 使用 `npm` 代替 `npm.cmd`。浏览器地址以终端输出为准，通常是 `http://localhost:5173/`。
 
-第一次使用可以从「新建 → 学生登录流程」开始：选一个节点，修改右侧的标签和颜色，再点「保存」。下载的 `.vproj.json` 是可继续编辑的工程；要交报告或分享图片，使用「导出」。
+第一次使用可以从「新建 → 学生登录流程」开始。选中一个节点，修改右侧的标签和颜色，再点「保存」。下载的 `.vproj.json` 可以用「打开」重新加载，也可以拖到画布打开。要输出报告插图，使用「导出」。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -47,12 +47,13 @@ GitHub 仓库：[shandaqinghua-blip/vectorpad](https://github.com/shandaqinghua-
 | 连接流程 | 跟随节点的连接线、直角走线、拖动重接、手动折点、按连接关系自动布局 |
 | 管理文档 | 图层显隐和锁定、多页、页面副本、对象搜索定位、项目重命名 |
 | 复用内容 | 复制样式、本地组件收藏、导入图片和 SVG、钢笔和路径节点编辑、轮廓运算 |
-| 交付 | 本地工程存取、浏览器草稿恢复、PNG/SVG/PDF 导出、只读快照链接、双端直连协作 |
+| 交付 | 本地工程存取、拖入打开工程或导入素材、浏览器草稿恢复、PNG/SVG/PDF 导出、只读快照链接、双端直连协作 |
 
 ## 界面怎么用
 
 顶部放新建、打开、保存、导入、分享和导出。左侧选择工具，中间画布上方切换页面、网格和吸附。右侧三个标签分别放属性、图层和组件，右上角面板按钮可以收起侧栏。
 
+- **拖入文件**：将一个 `.vproj.json` 从文件管理器拖到画布可打开工程。拖入 PNG、JPEG、WebP 或 SVG 会向当前图层导入素材。
 - **修改位置与尺寸**：选中一个图元后输入数值，按 Enter 或移开焦点提交，Esc 取消。宽高沿图元自身方向测量；锁形按钮控制等比缩放。
 - **复用样式**：先选来源，点「复制样式」，再选目标并点「粘贴样式」。文字之间也会复制字体和排版。
 - **收藏组件**：选中一个或多个对象，在「组件」点加号。点收藏项的缩略图可插入其他工程，内部连线和编组一起保留。
@@ -87,7 +88,7 @@ React 负责界面，Konva 负责画板渲染，Zustand 保存编辑状态，Typ
 
 `App.tsx` 组装工作台；文件与草稿处理在 `useProjectFiles.ts`，快捷键在 `useEditorShortcuts.ts`。读代码可以从这三个文件开始，再看 `editorStore.ts` 中的操作入口。[架构与文件地图](docs/architecture.md) · [维护说明](docs/maintenance.md) · [工程文件格式](docs/file-format.md)
 
-组件库、SVG 导入、轮廓运算、导出和协作模块按需加载。2026-12-06 构建的首屏 JS 与 CSS 合计约 203 kB（gzip）。
+组件库、SVG 导入、轮廓运算、导出和协作模块按需加载。提交版构建的首屏 JS 与 CSS 合计约 204 kB（gzip，按构建产物估算）。
 
 ## 快捷键
 
@@ -116,10 +117,12 @@ React、Konva、react-konva、Zustand、Vite、Vitest 使用 MIT 许可证，Typ
 
 ## AI 工具使用声明
 
-项目使用 Codex 辅助方案分析、代码、测试和文档的编写与修改、自动检查和浏览器验证。需求、技术方案与迭代方向由项目负责人确认。[项目开发进度](docs/ai-log.md)记录阶段成果及对应提交。
+项目负责人提供题目、参考仓库与验收条件，确认 React、TypeScript、Konva、Zustand 的方案，确定先交付可运行版本，并提出界面改版、功能补齐和轻量化要求。Codex 参与方案比较、实现与重构、测试编写、浏览器验证及文档整理。
+
+例如，围绕「保存后仍可编辑」的要求，Codex 实现工程文件读写和版本兼容，并通过工程往返、关系恢复、SVG 输出及坏文件保留画布的检查验证结果。围绕轻量要求，使用按需加载处理导出和协作。各阶段的决定、产物及验证见[项目开发进度](docs/ai-log.md)与[评审与验收指南](docs/review-guide.md)。
 
 ## 分工与提交记录
 
-项目负责人负责需求整理、技术方案确认和迭代反馈。Git 保存功能及文档变更，可用 `git log --oneline` 查看。
+团队参与排名见[成员排名](docs/team.md)。项目负责人负责需求整理、技术方案确认和迭代反馈。Git 保存功能及文档变更，可用 `git log --oneline` 查看。
 
 早期讨论保存在 [技术选型](docs/tech-decision.md)、[首版方案](docs/implementation-plan.md) 和 [需求确认记录](docs/requirements-clarifications.md)。这些文件保留当时的范围和取舍，当前功能以本文及实际代码为准。
