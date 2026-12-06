@@ -4,7 +4,13 @@ VectorPad 用来画流程图、课堂示意图和报告配图。它在浏览器�
 
 ![工作台](docs/media/interface.png)
 
-[首版操作 GIF](docs/media/draw-and-rotate.gif) · [首版演示视频，约 63 秒](docs/media/vectorpad-demo.mp4)
+## 参赛材料
+
+协同码力实践挑战 · 赛道一（原创项目）· 赛题二（轻量级矢量绘图 / 示意图工具）。
+
+- [项目演示视频（约 1 分 30 秒）](docs/media/vectorpad-final-demo.mp4)展示绘图、文字排版、对象变换、工程文件保存与打开，以及图层、对齐、组件复用和 PNG/SVG 导出。
+- [开发文档](docs/architecture.md)说明五层结构、模块关系和运行验证。[项目开发进度](docs/ai-log.md)附有对应提交。
+- [第三方资源与许可证](#第三方资源与许可证) · [AI 工具使用声明](#ai-工具使用声明) · [分工与提交记录](#分工与提交记录)
 
 ## 运行项目
 
@@ -114,6 +120,6 @@ React、Konva、react-konva、Zustand、Vite、Vitest 使用 MIT 许可证，Typ
 
 ## 分工与提交记录
 
-项目负责人负责需求整理、技术方案确认和迭代反馈。Git 保存功能及文档变更，可用 `git log --oneline` 查看。成员姓名、各自承担的具体工作和人工验收结果，按实际贡献与对应记录补充。
+项目负责人负责需求整理、技术方案确认和迭代反馈。Git 保存功能及文档变更，可用 `git log --oneline` 查看。
 
 早期讨论保存在 [技术选型](docs/tech-decision.md)、[首版方案](docs/implementation-plan.md) 和 [需求确认记录](docs/requirements-clarifications.md)。这些文件保留当时的范围和取舍，当前功能以本文及实际代码为准。
